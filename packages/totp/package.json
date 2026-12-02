@@ -53,7 +53,7 @@
     "rfc6238"
   ],
   "peerDependencies": {
-    "otpkit": "^0.1.0"
+    "otpkit": ">=0.1.0 <1.0.0"
   },
   "devDependencies": {
     "otpkit": "0.1.0",

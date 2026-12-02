@@ -51,7 +51,7 @@
     "metrics"
   ],
   "peerDependencies": {
-    "otpkit": "^0.1.0",
+    "otpkit": ">=0.1.0 <1.0.0",
     "prom-client": "^15.0.0"
   },
   "devDependencies": {

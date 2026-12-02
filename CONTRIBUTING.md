@@ -8,7 +8,20 @@ npm run typecheck
 npm run build
 ```
 
-Add a changeset for every user-facing change: `npx changeset`.
+## Releasing
+
+Every user-facing change needs a changeset:
+
+```bash
+npx changeset        # pick bump type, write one line for the CHANGELOG
+git add .changeset && git commit -m "feat: ..."
+```
+
+All packages share one version (`fixed` group), so a bump to any package releases all of them together.
+
+On push to `main`, the Release workflow opens a "Version Packages" PR with bumped versions and CHANGELOGs. Merging it publishes to npm with provenance and creates GitHub releases. Nobody publishes from a laptop.
+
+While on 0.x, a `minor` changeset is a breaking change and `patch` is everything else.
 
 Use synthetic data only in tests and examples (e.g. `9000000001`, `user@example.com`, `203.0.113.x`).
 
