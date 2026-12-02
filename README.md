@@ -1,0 +1,248 @@
+# otpkit
+
+Secure, configurable one-time passwords for Node.js. Bring your own storage (Redis, Postgres, memory, ...) and delivery provider (SMS, email, WhatsApp, ...).
+
+Use it two ways:
+
+- **Library:** `createOtpService()` inside your Node app.
+- **Microservice:** run `@otpkit/server` and call its REST API from any language, or from Node with `@otpkit/client`.
+
+```bash
+npm i otpkit @otpkit/store-memory @otpkit/provider-console
+```
+
+For production, swap `store-memory` for `store-redis` or `store-sequelize` (see [Stores](#stores)).
+
+```ts
+import { createOtpService } from "otpkit";
+import { memoryStore } from "@otpkit/store-memory";
+import { consoleProvider } from "@otpkit/provider-console";
+
+const otp = createOtpService({
+  store: memoryStore(),
+  providers: { sms: consoleProvider() },
+  secret: process.env.OTP_SECRET!, // 32+ bytes, from env or a secrets manager
+});
+
+const { requestId } = await otp.send({ recipient: "9000000001", channel: "sms", purpose: "login", ip: req.ip });
+const result = await otp.verify({ requestId, code: "123456", purpose: "login" });
+if (!result.ok) console.log(result.reason); // "invalid" | "not_found" | "too_many_attempts" | "purpose_mismatch"
+```
+
+## Packages
+
+| Package | Purpose |
+|---|---|
+| `otpkit` | Core: generate, hash, verify, attempts, resend, rate limits. No runtime dependencies. |
+| `@otpkit/store-redis` | Redis store via `ioredis` (Redis 6+, Valkey, ElastiCache, Upstash) |
+| `@otpkit/store-sequelize` | SQL store via Sequelize 6 (Postgres, MySQL, MariaDB) |
+| `@otpkit/store-memory` | In-process store for development and tests. Not for production. |
+| `@otpkit/store-tests` | Contract test suite every store adapter must pass |
+| `@otpkit/provider-console` | Prints messages instead of sending; refuses to run in production |
+| `@otpkit/totp` | RFC 6238 TOTP for authenticator apps, with replay protection |
+| `@otpkit/metrics-prometheus` | Prometheus counters from otpkit events |
+| `@otpkit/server` | REST microservice: API keys, OpenAPI, delivery webhooks, `/metrics`, Docker |
+| `@otpkit/client` | Typed server-to-server client for `@otpkit/server` |
+
+Every store passes the same contract test suite: TTL expiry, tenant isolation, atomic attempt counting and single-use consume under concurrency.
+
+## Stores
+
+### Redis
+
+```bash
+npm i otpkit @otpkit/store-redis ioredis
+```
+
+```ts
+import { Redis } from "ioredis";
+import { redisStore } from "@otpkit/store-redis";
+
+const store = redisStore(new Redis(process.env.REDIS_URL!), { prefix: "otpkit:" });
+```
+
+Records are hashes with a TTL, so Redis expires them on its own.
+
+### Sequelize (Postgres, MySQL, MariaDB)
+
+```bash
+npm i otpkit @otpkit/store-sequelize
+```
+
+Create the tables in a migration:
+
+```js
+// migrations/20260101000000-create-otpkit-tables.js
+const { createOtpkitTables, dropOtpkitTables } = require("@otpkit/store-sequelize");
+
+module.exports = {
+  up: (queryInterface) => createOtpkitTables(queryInterface),
+  down: (queryInterface) => dropOtpkitTables(queryInterface),
+};
+```
+
+```ts
+import { sequelizeStore } from "@otpkit/store-sequelize";
+
+const store = sequelizeStore(sequelize); // your existing Sequelize instance
+
+// SQL has no native TTL: purge expired rows on a schedule (e.g. every 10 minutes).
+setInterval(() => store.cleanup().catch(console.error), 10 * 60 * 1000);
+```
+
+Reads already ignore expired rows, so a missed cleanup never lets an expired code verify; it only leaves rows to delete. Table names are configurable with `{ requestsTable, countersTable }`.
+
+## TOTP (authenticator apps)
+
+```ts
+import { generateTotpSecret, totpKeyUri, createTotpVerifier } from "@otpkit/totp";
+
+const secret = generateTotpSecret(); // store encrypted at rest, per user
+const uri = totpKeyUri({ secret, issuer: "Acme", account: "user@example.com" }); // render as a QR code
+
+const totp = createTotpVerifier({ store }); // any otpkit store
+const result = await totp.verify({ subject: userId, secret, token: "123456" });
+// { ok: true } | { ok: false, reason: "invalid" | "replayed" | "too_many_attempts" }
+```
+
+SHA1/SHA256/SHA512, 6-8 digits, ±1 step of clock drift by default. A token cannot be used twice, and each subject gets 10 verify calls per 5 minutes. Verified against the RFC 6238 test vectors.
+
+## Events and metrics
+
+`onEvent` receives `sent`, `provider_failed`, `send_failed`, `rate_limited`, `verified`, `verify_failed` and `delivery` events. Events never carry codes or recipients. A listener that throws is logged and never breaks the OTP flow.
+
+```ts
+import { prometheusMetrics } from "@otpkit/metrics-prometheus";
+
+const metrics = prometheusMetrics(); // or { registry: promClient.register, tenantLabel: true }
+const otp = createOtpService({ ...config, onEvent: [metrics.onEvent, auditLog] });
+// expose metrics.registry.metrics() on your /metrics route
+```
+
+Counters: `otpkit_sent_total`, `otpkit_send_failed_total`, `otpkit_provider_failures_total`, `otpkit_rate_limited_total`, `otpkit_verify_total{result}`, `otpkit_delivery_total{status}`.
+
+Verify success rate:
+
+```promql
+sum(rate(otpkit_verify_total{result="ok"}[5m])) / sum(rate(otpkit_verify_total[5m]))
+```
+
+## Delivery reports
+
+Providers can return `{ messageId }` from `send` and implement `parseDeliveryReport`, which must verify the provider's webhook signature. Pass inbound webhooks to `otp.handleDeliveryReport(providerName, { headers, body, rawBody })`; each report is emitted as a `delivery` event. `@otpkit/server` exposes this at `POST /v1/webhooks/delivery/:provider`.
+
+## Microservice: `@otpkit/server`
+
+```bash
+npm i @otpkit/server @otpkit/store-redis ioredis
+npx otpkit-server gen-key            # prints apiKey (give to the caller) and keyHash (put in config)
+cp node_modules/@otpkit/server/examples/otpkit.config.mjs .
+OTPKIT_SECRET=... OTPKIT_API_KEY_HASH=... REDIS_URL=... npx otpkit-server start
+```
+
+The config file is plain JavaScript, so it can use any store or provider. Secrets come from the environment; the config holds only API key hashes.
+
+| Endpoint | Auth | Purpose |
+|---|---|---|
+| `POST /v1/otp/send` | API key | Send a code (201) |
+| `POST /v1/otp/verify` | API key | Verify a code; always 200 with `{ ok, reason? }` |
+| `POST /v1/otp/resend` | API key | New code for an existing request |
+| `POST /v1/webhooks/delivery/:provider` | Provider signature | Delivery-status webhook |
+| `GET /health` | none | Liveness |
+| `GET /metrics` | optional token | Prometheus |
+| `GET /openapi.json` | none | OpenAPI 3 spec |
+
+- Each API key is bound to one tenant. Callers cannot pick another tenant.
+- Your backend calls this server, so pass the end user's IP as `clientIp` for per-IP rate limits.
+- Errors are `{ error, message, retryAfterSec? }`: 400 invalid input, 401 bad key, 404 not found, 429 rate limits (with `Retry-After`), 502 provider failure.
+- Unknown body fields are rejected. API keys are checked before the body is parsed.
+- Set `trustProxy` behind a load balancer.
+
+The package ships `openapi.json` and `otpkit.postman_collection.json` (variables `baseUrl`, `apiKey`), generated from the route schemas; CI fails if they drift. A `Dockerfile` installs the server with both stores; mount your config at `/app/otpkit.config.mjs`.
+
+### Client
+
+```ts
+import { createOtpClient, OtpClientError } from "@otpkit/client";
+
+const client = createOtpClient({ baseUrl: process.env.OTPKIT_URL!, apiKey: process.env.OTPKIT_API_KEY! });
+const { requestId } = await client.send({ recipient, channel: "sms", purpose: "login", clientIp: req.ip });
+const result = await client.verify({ requestId, code, purpose: "login" });
+```
+
+Errors are `OtpClientError` with `status`, `code` (`RATE_LIMITED`, `RESEND_COOLDOWN`, `UNAUTHORIZED`, `TIMEOUT`, `NETWORK`, ...) and `retryAfterSec`.
+
+**Server-side only.** The client holds an API key, so it refuses to run in a browser or React Native. Mobile and web apps call your own backend, and your backend calls otpkit. Shipping the key in an app lets anyone extract it and send SMS at your cost.
+
+## Security defaults
+
+- Codes come from `crypto.randomInt`.
+- Only an HMAC-SHA256 of the code is stored, bound to tenant, request ID and purpose. A login code cannot verify a password reset.
+- Recipients are stored as HMACs only. Logs carry masked recipients (`******0001`) and never the code.
+- Comparison is constant time (`crypto.timingSafeEqual`).
+- A code works once. Concurrent verifies of the same code: exactly one succeeds.
+- `maxAttempts` wrong codes delete the request.
+- Rate limits per recipient + purpose and per IP stop SMS pumping.
+- Resend checks cooldown and `maxResends`, needs the original recipient, and invalidates the previous code.
+- Resend returns the same `NOT_FOUND` error for a missing request and a wrong recipient.
+
+## Configuration
+
+```ts
+createOtpService({
+  store,
+  providers: {
+    sms: [primarySms, backupSms], // tried in order until one succeeds
+    email: smtpProvider,
+  },
+  secret,
+  policy: {
+    length: 6,                 // 4..12
+    type: "numeric",           // or "alphanumeric" (no 0/O/1/I/L)
+    ttlSec: 300,
+    maxAttempts: 5,
+    resendCooldownSec: 30,
+    maxResends: 3,
+    perRecipient: { max: 5, windowSec: 3600 },
+    perIp: { max: 20, windowSec: 3600 },
+    templates: {
+      default: "Your verification code is {{code}}. It is valid for {{ttlMin}} minutes.",
+      login: (ctx) => `${ctx.code} is your login code`,
+    },
+  },
+  // Per-tenant overrides, merged over `policy`.
+  resolvePolicy: async (tenantId) => loadTenantPolicy(tenantId),
+  logger, // { info, warn, error }
+});
+```
+
+Values above are the defaults. Every method takes an optional `tenantId` (default `"default"`); stores keep tenants isolated.
+
+### Errors
+
+`send` and `resend` throw `OtpError` with a `code`: `INVALID_INPUT`, `CHANNEL_NOT_CONFIGURED`, `RATE_LIMITED`, `RESEND_COOLDOWN`, `RESEND_LIMIT`, `NOT_FOUND`, `PROVIDER_FAILED`. `RATE_LIMITED` and `RESEND_COOLDOWN` include `retryAfterSec`. `verify` never throws for a wrong code; it returns `{ ok: false, reason }`.
+
+Show end users one generic message for every verify failure, so responses do not reveal which requests exist.
+
+## Writing a provider
+
+```ts
+import type { OtpProvider } from "otpkit";
+
+export const mySms: OtpProvider = {
+  name: "my-sms",
+  async send({ to, body }) {
+    await gateway.send({ to, text: body }); // throw on failure so fallback providers run
+  },
+};
+```
+
+India: SMS through Indian operators needs DLT-registered templates. Set `policy.templates` to match the registered text exactly.
+
+## Writing a store
+
+See [CONTRIBUTING.md](CONTRIBUTING.md#adding-a-store).
+
+## License
+
+MIT © Neeraj Roshan

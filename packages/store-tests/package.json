@@ -1,0 +1,54 @@
+{
+  "name": "@otpkit/store-tests",
+  "version": "0.1.0",
+  "description": "Contract test suite that every otpkit store adapter must pass",
+  "license": "MIT",
+  "author": "Neeraj Roshan",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/neerajroshan6/otpkit.git",
+    "directory": "packages/store-tests"
+  },
+  "homepage": "https://github.com/neerajroshan6/otpkit#readme",
+  "bugs": {
+    "url": "https://github.com/neerajroshan6/otpkit/issues"
+  },
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsup src/index.ts --format esm,cjs --dts --clean",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "peerDependencies": {
+    "otpkit": "^0.1.0",
+    "vitest": ">=2"
+  },
+  "devDependencies": {
+    "otpkit": "0.1.0"
+  }
+}

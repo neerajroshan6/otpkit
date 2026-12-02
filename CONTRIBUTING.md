@@ -1,0 +1,40 @@
+# Contributing
+
+```bash
+npm install
+npm test          # vitest, runs against sources; Redis/Postgres suites skip
+docker compose up -d && npm run test:db   # includes Redis and Postgres suites
+npm run typecheck
+npm run build
+```
+
+Add a changeset for every user-facing change: `npx changeset`.
+
+Use synthetic data only in tests and examples (e.g. `9000000001`, `user@example.com`, `203.0.113.x`).
+
+## Adding a store
+
+1. Create `packages/store-<name>` with the same `package.json` shape as `store-memory`. Put the database client in `peerDependencies`, never `dependencies`.
+2. Export a factory that takes an existing client, e.g. `redisStore(client, { prefix })`. Do not open connections inside the adapter.
+3. Implement `OtpStore` from `otpkit`:
+
+   | Method | Requirement |
+   |---|---|
+   | `save(record, ttlSec)` | Upsert. The record must stop being readable after `ttlSec`. |
+   | `get(tenantId, requestId)` | `null` when missing or expired. |
+   | `incrementAttempts` | Atomic. Returns the new count, `null` when missing. |
+   | `consume` | Atomic delete. Returns `true` for exactly one caller. |
+   | `hit(key, windowSec)` | Fixed-window counter. Atomic. |
+
+   Typical atomic primitives: Redis `INCR` / `DEL`, SQL `UPDATE ... RETURNING` / `DELETE ... RETURNING`, MongoDB `findOneAndUpdate` with `$inc`, DynamoDB `UpdateItem ADD` with a condition expression.
+
+4. Run the contract suite:
+
+   ```ts
+   import { runStoreContract } from "@otpkit/store-tests";
+   runStoreContract("redisStore", { create: () => redisStore(client), teardown: () => client.flushdb() });
+   ```
+
+   An adapter that fails any contract test will not be merged. The suite checks TTL expiry, tenant isolation, atomic attempts under concurrency and single-use consume, which the core's security guarantees depend on.
+
+5. Breaking changes to the `OtpStore` interface need a major version bump of `otpkit`.

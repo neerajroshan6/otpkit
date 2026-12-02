@@ -1,0 +1,239 @@
+import { generateCode, generateRequestId, hmac, maskRecipient, safeEqualHex } from "./crypto.js";
+import { OtpError } from "./errors.js";
+import { mergePolicy, renderTemplate } from "./policy.js";
+import type {
+  Channel,
+  DeliveryReport,
+  DeliveryReportInput,
+  OtpEvent,
+  OtpKitConfig,
+  OtpPolicy,
+  OtpProvider,
+  OtpRecord,
+  ResendInput,
+  SendInput,
+  SendResult,
+  VerifyInput,
+  VerifyResult,
+} from "./types.js";
+
+const DEFAULT_TENANT = "default";
+const MIN_SECRET_BYTES = 32;
+
+// Distributes Omit over each member of the event union.
+type EventInput = OtpEvent extends infer E ? (E extends OtpEvent ? Omit<E, "at"> : never) : never;
+
+export interface OtpService {
+  send(input: SendInput): Promise<SendResult>;
+  verify(input: VerifyInput): Promise<VerifyResult>;
+  resend(input: ResendInput): Promise<SendResult>;
+  /**
+   * Parses a delivery-status webhook with the named provider's parser and
+   * emits a `delivery` event per report. Throws `NOT_FOUND` for an unknown
+   * provider and passes through the provider's signature errors.
+   */
+  handleDeliveryReport(providerName: string, input: DeliveryReportInput, tenantId?: string): Promise<DeliveryReport[]>;
+}
+
+export function createOtpService(config: OtpKitConfig): OtpService {
+  if (Buffer.byteLength(config.secret ?? "") < MIN_SECRET_BYTES)
+    throw new OtpError("INVALID_CONFIG", `secret must be at least ${MIN_SECRET_BYTES} bytes`);
+  if (!config.store) throw new OtpError("INVALID_CONFIG", "store is required");
+
+  const { store, secret, logger } = config;
+  const now = config.now ?? Date.now;
+  const listeners = config.onEvent === undefined ? [] : Array.isArray(config.onEvent) ? config.onEvent : [config.onEvent];
+  // Fails fast on a bad global policy instead of on the first request.
+  mergePolicy(config.policy);
+
+  function emit(event: EventInput): void {
+    const full = { ...event, at: now() } as OtpEvent;
+    for (const listener of listeners) {
+      try {
+        Promise.resolve(listener(full)).catch((err) => logger?.error("otp event listener failed", { type: full.type, error: String(err) }));
+      } catch (err) {
+        logger?.error("otp event listener failed", { type: full.type, error: String(err) });
+      }
+    }
+  }
+
+  async function policyFor(tenantId: string): Promise<OtpPolicy> {
+    const override = config.resolvePolicy ? await config.resolvePolicy(tenantId) : undefined;
+    return mergePolicy(config.policy, override);
+  }
+
+  function providersFor(channel: Channel): OtpProvider[] {
+    const entry = config.providers[channel];
+    const list = entry === undefined ? [] : Array.isArray(entry) ? entry : [entry];
+    if (list.length === 0) throw new OtpError("CHANNEL_NOT_CONFIGURED", `no provider for channel "${channel}"`);
+    return list;
+  }
+
+  function normalizeRecipient(recipient: string): string {
+    const trimmed = recipient.trim();
+    return trimmed.includes("@") ? trimmed.toLowerCase() : trimmed;
+  }
+
+  async function enforceRateLimits(tenantId: string, purpose: string, recipientHash: string, ip: string | undefined, policy: OtpPolicy) {
+    if (ip) {
+      const count = await store.hit(`rl:${tenantId}:ip:${hmac(secret, "ip", ip)}`, policy.perIp.windowSec);
+      if (count > policy.perIp.max) {
+        emit({ type: "rate_limited", tenantId, purpose, scope: "ip" });
+        throw new OtpError("RATE_LIMITED", "too many requests from this IP", { retryAfterSec: policy.perIp.windowSec });
+      }
+    }
+    const count = await store.hit(`rl:${tenantId}:rcpt:${purpose}:${recipientHash}`, policy.perRecipient.windowSec);
+    if (count > policy.perRecipient.max) {
+      emit({ type: "rate_limited", tenantId, purpose, scope: "recipient" });
+      throw new OtpError("RATE_LIMITED", "too many requests for this recipient", { retryAfterSec: policy.perRecipient.windowSec });
+    }
+  }
+
+  async function deliver(record: OtpRecord, to: string, code: string, policy: OtpPolicy, resend: boolean): Promise<string | undefined> {
+    const body = renderTemplate(policy.templates, {
+      code,
+      purpose: record.purpose,
+      channel: record.channel,
+      ttlMin: Math.ceil(policy.ttlSec / 60),
+      tenantId: record.tenantId,
+    });
+    const ids = { tenantId: record.tenantId, requestId: record.requestId, channel: record.channel, purpose: record.purpose };
+    const meta = { ...ids, to: maskRecipient(to) };
+    let lastError: unknown;
+    for (const provider of providersFor(record.channel)) {
+      try {
+        const receipt = await provider.send({ ...ids, to, body, code, expiresInSec: policy.ttlSec });
+        const messageId = receipt?.messageId;
+        logger?.info("otp sent", { ...meta, provider: provider.name, messageId });
+        emit({ type: "sent", ...ids, provider: provider.name, resend, ...(messageId === undefined ? {} : { messageId }) });
+        return messageId;
+      } catch (err) {
+        lastError = err;
+        logger?.warn("otp provider failed", { ...meta, provider: provider.name, error: String(err) });
+        emit({ type: "provider_failed", ...ids, provider: provider.name });
+      }
+    }
+    emit({ type: "send_failed", ...ids });
+    throw new OtpError("PROVIDER_FAILED", "all providers failed to send the code", { cause: lastError });
+  }
+
+  function buildRecord(base: Omit<OtpRecord, "codeHash" | "lastSentAt" | "expiresAt" | "attempts">, code: string, policy: OtpPolicy): OtpRecord {
+    const sentAt = now();
+    return {
+      ...base,
+      codeHash: hmac(secret, "code", base.tenantId, base.requestId, base.purpose, code),
+      attempts: 0,
+      lastSentAt: sentAt,
+      expiresAt: sentAt + policy.ttlSec * 1000,
+    };
+  }
+
+  function result(record: OtpRecord, policy: OtpPolicy, messageId: string | undefined): SendResult {
+    return {
+      requestId: record.requestId,
+      ...(messageId === undefined ? {} : { messageId }),
+      expiresAt: record.expiresAt,
+      resendAvailableAt: record.lastSentAt + policy.resendCooldownSec * 1000,
+    };
+  }
+
+  async function checkCode(tenantId: string, input: VerifyInput): Promise<{ result: VerifyResult; record?: OtpRecord }> {
+    const record = await store.get(tenantId, input.requestId);
+    if (!record || record.expiresAt <= now()) return { result: { ok: false, reason: "not_found" } };
+
+    const policy = await policyFor(tenantId);
+    // Counts every attempt, including wrong-purpose ones, before comparing.
+    const attempts = await store.incrementAttempts(tenantId, input.requestId);
+    if (attempts === null) return { result: { ok: false, reason: "not_found" }, record };
+    if (attempts > policy.maxAttempts) {
+      await store.consume(tenantId, input.requestId);
+      return { result: { ok: false, reason: "too_many_attempts", attemptsLeft: 0 }, record };
+    }
+    const attemptsLeft = policy.maxAttempts - attempts;
+    if (record.purpose !== input.purpose) return { result: { ok: false, reason: "purpose_mismatch", attemptsLeft }, record };
+
+    const code = (input.code ?? "").trim();
+    const candidate = policy.type === "alphanumeric" ? code.toUpperCase() : code;
+    const expected = hmac(secret, "code", tenantId, record.requestId, record.purpose, candidate);
+    if (!safeEqualHex(expected, record.codeHash)) {
+      if (attemptsLeft === 0) {
+        await store.consume(tenantId, input.requestId);
+        return { result: { ok: false, reason: "too_many_attempts", attemptsLeft: 0 }, record };
+      }
+      return { result: { ok: false, reason: "invalid", attemptsLeft }, record };
+    }
+    // Only one concurrent verifier wins the delete.
+    const won = await store.consume(tenantId, input.requestId);
+    return { result: won ? { ok: true } : { ok: false, reason: "not_found" }, record };
+  }
+
+  return {
+    async send(input) {
+      if (!input.recipient?.trim() || !input.purpose || !input.channel)
+        throw new OtpError("INVALID_INPUT", "recipient, channel and purpose are required");
+      const tenantId = input.tenantId ?? DEFAULT_TENANT;
+      const policy = await policyFor(tenantId);
+      providersFor(input.channel);
+
+      const to = normalizeRecipient(input.recipient);
+      const recipientHash = hmac(secret, "rcpt", tenantId, to);
+      await enforceRateLimits(tenantId, input.purpose, recipientHash, input.ip, policy);
+
+      const code = generateCode(policy.length, policy.type);
+      const record = buildRecord(
+        { tenantId, requestId: generateRequestId(), purpose: input.purpose, channel: input.channel, recipientHash, resendCount: 0, createdAt: now() },
+        code,
+        policy,
+      );
+      await store.save(record, policy.ttlSec);
+      try {
+        return result(record, policy, await deliver(record, to, code, policy, false));
+      } catch (err) {
+        await store.consume(tenantId, record.requestId);
+        throw err;
+      }
+    },
+
+    async verify(input) {
+      const tenantId = input.tenantId ?? DEFAULT_TENANT;
+      const { result: res, record } = await checkCode(tenantId, input);
+      const ids = { tenantId, requestId: input.requestId, ...(record ? { channel: record.channel, purpose: record.purpose } : {}) };
+      if (res.ok && record) emit({ type: "verified", ...ids, channel: record.channel, purpose: record.purpose });
+      else if (!res.ok) emit({ type: "verify_failed", ...ids, reason: res.reason });
+      return res;
+    },
+
+    async resend(input) {
+      const tenantId = input.tenantId ?? DEFAULT_TENANT;
+      const record = await store.get(tenantId, input.requestId);
+      const to = normalizeRecipient(input.recipient ?? "");
+      // Same error for missing request and wrong recipient, so neither leaks.
+      if (!record || record.expiresAt <= now() || !safeEqualHex(hmac(secret, "rcpt", tenantId, to), record.recipientHash))
+        throw new OtpError("NOT_FOUND", "otp request not found");
+
+      const policy = await policyFor(tenantId);
+      const readyAt = record.lastSentAt + policy.resendCooldownSec * 1000;
+      if (now() < readyAt)
+        throw new OtpError("RESEND_COOLDOWN", "resend not allowed yet", { retryAfterSec: Math.ceil((readyAt - now()) / 1000) });
+      if (record.resendCount >= policy.maxResends) throw new OtpError("RESEND_LIMIT", "resend limit reached");
+      await enforceRateLimits(tenantId, record.purpose, record.recipientHash, input.ip, policy);
+
+      const code = generateCode(policy.length, policy.type);
+      const next = buildRecord({ ...record, resendCount: record.resendCount + 1 }, code, policy);
+      await store.save(next, policy.ttlSec);
+      return result(next, policy, await deliver(next, to, code, policy, true));
+    },
+
+    async handleDeliveryReport(providerName, input, tenantId = DEFAULT_TENANT) {
+      const provider = Object.values(config.providers)
+        .flatMap((entry) => (entry === undefined ? [] : Array.isArray(entry) ? entry : [entry]))
+        .find((p) => p.name === providerName);
+      if (!provider?.parseDeliveryReport) throw new OtpError("NOT_FOUND", `no delivery-report handler for provider "${providerName}"`);
+      const reports = await provider.parseDeliveryReport(input);
+      for (const r of reports) {
+        emit({ type: "delivery", tenantId, provider: provider.name, messageId: r.messageId, status: r.status, ...(r.providerStatus === undefined ? {} : { providerStatus: r.providerStatus }) });
+      }
+      return reports;
+    },
+  };
+}

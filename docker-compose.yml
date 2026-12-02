@@ -1,0 +1,14 @@
+# Test databases for local development. Ports avoid clashing with local installs.
+#   docker compose up -d
+#   npm run test:db
+services:
+  redis:
+    image: redis:7-alpine
+    ports: ["56379:6379"]
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: otpkit
+      POSTGRES_PASSWORD: otpkit-local-test
+      POSTGRES_DB: otpkit_test
+    ports: ["55432:5432"]

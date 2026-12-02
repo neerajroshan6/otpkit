@@ -1,0 +1,164 @@
+{
+  "info": {
+    "name": "otpkit server",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "apiKey",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Liveness check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "health"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Generate and send a code",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{apiKey}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/otp/send",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "otp",
+            "send"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"recipient\": \"9000000001\",\n  \"channel\": \"sms\",\n  \"purpose\": \"login\",\n  \"clientIp\": \"203.0.113.7\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Verify a code",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{apiKey}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/otp/verify",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "otp",
+            "verify"
+          ]
+        },
+        "description": "Returns 200 for both outcomes. Show end users one generic message for every failure reason.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"requestId\": \"3f1c2a9e-7b4d-4c1e-9a55-2d6f0b8e1c11\",\n  \"code\": \"123456\",\n  \"purpose\": \"login\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Send a new code for an existing request",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{apiKey}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/otp/resend",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "otp",
+            "resend"
+          ]
+        },
+        "description": "Requires the original recipient. The previous code stops working.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"requestId\": \"3f1c2a9e-7b4d-4c1e-9a55-2d6f0b8e1c11\",\n  \"recipient\": \"9000000001\",\n  \"clientIp\": \"203.0.113.7\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Delivery-status webhook for a provider",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/v1/webhooks/delivery/:provider",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "webhooks",
+            "delivery",
+            ":provider"
+          ]
+        },
+        "description": "Called by the SMS/email provider. No API key; the provider's parser verifies its signature."
+      }
+    }
+  ]
+}

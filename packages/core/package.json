@@ -1,0 +1,54 @@
+{
+  "name": "otpkit",
+  "version": "0.1.0",
+  "description": "Secure, configurable one-time password core with pluggable stores and providers",
+  "license": "MIT",
+  "author": "Neeraj Roshan",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/neerajroshan6/otpkit.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://github.com/neerajroshan6/otpkit#readme",
+  "bugs": {
+    "url": "https://github.com/neerajroshan6/otpkit/issues"
+  },
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "otp",
+    "2fa",
+    "verification",
+    "sms",
+    "one-time-password"
+  ],
+  "scripts": {
+    "build": "tsup src/index.ts --format esm,cjs --dts --clean",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

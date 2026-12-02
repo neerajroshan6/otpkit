@@ -1,0 +1,36 @@
+{
+  "name": "otpkit-monorepo",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "workspaces": [
+    "packages/core",
+    "packages/store-tests",
+    "packages/store-memory",
+    "packages/store-redis",
+    "packages/store-sequelize",
+    "packages/provider-console",
+    "packages/totp",
+    "packages/metrics-prometheus",
+    "packages/client",
+    "packages/server"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "cp README.md packages/core/README.md && npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "test:db": "OTPKIT_REDIS_URL=redis://127.0.0.1:56379/0 OTPKIT_PG_URL=postgres://otpkit:otpkit-local-test@127.0.0.1:55432/otpkit_test vitest run",
+    "changeset": "changeset",
+    "release": "npm run build && changeset publish"
+  },
+  "devDependencies": {
+    "@changesets/cli": "2.29.4",
+    "@types/node": "18.19.110",
+    "tsup": "8.5.0",
+    "typescript": "5.8.3",
+    "vitest": "3.2.4"
+  }
+}

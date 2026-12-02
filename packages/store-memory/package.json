@@ -1,0 +1,54 @@
+{
+  "name": "@otpkit/store-memory",
+  "version": "0.1.0",
+  "description": "In-memory OtpStore for otpkit development and tests",
+  "license": "MIT",
+  "author": "Neeraj Roshan",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/neerajroshan6/otpkit.git",
+    "directory": "packages/store-memory"
+  },
+  "homepage": "https://github.com/neerajroshan6/otpkit#readme",
+  "bugs": {
+    "url": "https://github.com/neerajroshan6/otpkit/issues"
+  },
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsup src/index.ts --format esm,cjs --dts --clean",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "peerDependencies": {
+    "otpkit": "^0.1.0"
+  },
+  "devDependencies": {
+    "otpkit": "0.1.0",
+    "@otpkit/store-tests": "0.1.0"
+  }
+}
