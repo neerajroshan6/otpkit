@@ -44,7 +44,7 @@ if (!result.ok) console.log(result.reason); // "invalid" | "not_found" | "too_ma
 | `@otpkit/server` | REST microservice: API keys, OpenAPI, delivery webhooks, `/metrics`, Docker |
 | `@otpkit/client` | Typed server-to-server client for `@otpkit/server` |
 
-Every store passes the same contract test suite: TTL expiry, tenant isolation, atomic attempt counting and single-use consume under concurrency.
+Every store passes the same contract test suite: TTL expiry, tenant isolation, atomic attempt counting, single-use consume and compare-and-swap replace under concurrency.
 
 ## Stores
 
@@ -183,7 +183,7 @@ Errors are `OtpClientError` with `status`, `code` (`RATE_LIMITED`, `RESEND_COOLD
 - A code works once. Concurrent verifies of the same code: exactly one succeeds.
 - `maxAttempts` wrong codes delete the request.
 - Rate limits per recipient + purpose and per IP stop SMS pumping.
-- Resend checks cooldown and `maxResends`, needs the original recipient, and invalidates the previous code.
+- Resend checks cooldown and `maxResends`, needs the original recipient, and invalidates the previous code. Concurrent resends send one SMS, and a resend never revives a request that was already verified.
 - Resend returns the same `NOT_FOUND` error for a missing request and a wrong recipient.
 
 ## Configuration
@@ -242,6 +242,10 @@ India: SMS through Indian operators needs DLT-registered templates. Set `policy.
 ## Writing a store
 
 See [CONTRIBUTING.md](CONTRIBUTING.md#adding-a-store).
+
+## Security policy
+
+Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). Do not open public issues for them.
 
 ## License
 

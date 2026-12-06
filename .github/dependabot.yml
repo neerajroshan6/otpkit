@@ -1,0 +1,38 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # One PR for routine minor/patch updates instead of one per package.
+      dev-tooling:
+        dependency-type: development
+        update-types: [minor, patch]
+      runtime:
+        dependency-type: production
+        update-types: [minor, patch]
+    ignore:
+      # These majors drop Node 18, which the packages still support.
+      - dependency-name: "@changesets/cli"
+        update-types: [version-update:semver-major]
+      - dependency-name: fastify
+        update-types: [version-update:semver-major]
+      - dependency-name: "@fastify/swagger"
+        update-types: [version-update:semver-major]
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
+
+  # Updates the pinned action SHAs and their version comments.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+    ignore:
+      # Action v2 needs changesets CLI v3, which needs Node 22.11+.
+      - dependency-name: changesets/action
+        update-types: [version-update:semver-major]
