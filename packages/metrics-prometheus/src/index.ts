@@ -1,5 +1,5 @@
 import { Counter, Registry } from "prom-client";
-import type { OtpEvent, OtpEventListener } from "otpkit";
+import type { OtpEvent, OtpEventListener } from "@otpkitjs/core";
 
 export interface PrometheusMetricsOptions {
   /** Registry to register on; defaults to a new one. Pass prom-client's `register` to share the default. */

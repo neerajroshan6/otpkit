@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
-import type { OtpMessage, OtpProvider } from "otpkit";
+import type { OtpMessage, OtpProvider } from "@otpkitjs/core";
 import { memoryStore } from "@otpkitjs/store-memory";
 import { hashApiKey, serverFromConfig, type ServerConfig } from "@otpkitjs/server";
 

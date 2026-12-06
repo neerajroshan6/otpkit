@@ -45,10 +45,10 @@
     "provenance": true
   },
   "peerDependencies": {
-    "otpkit": ">=0.1.0 <1.0.0"
+    "@otpkitjs/core": ">=0.1.0 <1.0.0"
   },
   "devDependencies": {
-    "otpkit": "0.1.0",
+    "@otpkitjs/core": "0.1.0",
     "@otpkitjs/store-tests": "0.1.0"
   }
 }

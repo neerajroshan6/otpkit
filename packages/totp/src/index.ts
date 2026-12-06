@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import type { OtpStore } from "otpkit";
+import type { OtpStore } from "@otpkitjs/core";
 import { base32Decode, base32Encode } from "./base32.js";
 
 export { base32Decode, base32Encode };

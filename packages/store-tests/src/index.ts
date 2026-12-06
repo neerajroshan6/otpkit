@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { OtpRecord, OtpStore } from "otpkit";
+import type { OtpRecord, OtpStore } from "@otpkitjs/core";
 
 export interface StoreContractOptions {
   /** Runs before each test; return a store with no leftover data. */

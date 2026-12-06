@@ -29,7 +29,7 @@ Use synthetic data only in tests and examples (e.g. `9000000001`, `user@example.
 
 1. Create `packages/store-<name>` with the same `package.json` shape as `store-memory`. Put the database client in `peerDependencies`, never `dependencies`.
 2. Export a factory that takes an existing client, e.g. `redisStore(client, { prefix })`. Do not open connections inside the adapter.
-3. Implement `OtpStore` from `otpkit`:
+3. Implement `OtpStore` from `@otpkitjs/core`:
 
    | Method | Requirement |
    |---|---|
@@ -51,4 +51,4 @@ Use synthetic data only in tests and examples (e.g. `9000000001`, `user@example.
 
    An adapter that fails any contract test will not be merged. The suite checks TTL expiry, tenant isolation, atomic attempts, single-use consume and compare-and-swap replace under concurrency, which the core's security guarantees depend on.
 
-5. Breaking changes to the `OtpStore` interface need a major version bump of `otpkit`.
+5. Breaking changes to the `OtpStore` interface need a major version bump of all packages.

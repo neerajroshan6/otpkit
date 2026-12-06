@@ -1,5 +1,5 @@
 import { DataTypes, Op, UniqueConstraintError, type ModelStatic, type Model, type QueryInterface, type Sequelize } from "sequelize";
-import type { OtpRecord, OtpStore } from "otpkit";
+import type { OtpRecord, OtpStore } from "@otpkitjs/core";
 
 export interface SequelizeStoreOptions {
   /** Table for OTP requests. */

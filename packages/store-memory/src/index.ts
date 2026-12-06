@@ -1,4 +1,4 @@
-import type { OtpRecord, OtpStore } from "otpkit";
+import type { OtpRecord, OtpStore } from "@otpkitjs/core";
 
 interface Entry<T> {
   value: T;

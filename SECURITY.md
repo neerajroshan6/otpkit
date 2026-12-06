@@ -25,7 +25,7 @@ You get an acknowledgement within 7 days. Confirmed issues are fixed in a new re
 
 ## Scope
 
-In scope: code in this repository and the packages published from it (`otpkit`, `@otpkitjs/*`). Examples: a code that verifies twice, a bypass of attempt limits, rate limits or tenant isolation, a code or recipient leaking into logs, events or responses, or an API key check that can be skipped.
+In scope: code in this repository and the packages published from it (`@otpkitjs/*`). Examples: a code that verifies twice, a bypass of attempt limits, rate limits or tenant isolation, a code or recipient leaking into logs, events or responses, or an API key check that can be skipped.
 
 Out of scope: vulnerabilities in your own provider adapters or deployment, missing rate limiting in front of `@otpkitjs/server` beyond what it documents, and reports from automated scanners without a demonstrated impact.
 

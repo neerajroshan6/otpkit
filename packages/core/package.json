@@ -1,5 +1,5 @@
 {
-  "name": "otpkit",
+  "name": "@otpkitjs/core",
   "version": "0.1.0",
   "description": "Secure, configurable one-time password core with pluggable stores and providers",
   "license": "MIT",

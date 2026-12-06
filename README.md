@@ -8,13 +8,13 @@ Use it two ways:
 - **Microservice:** run `@otpkitjs/server` and call its REST API from any language, or from Node with `@otpkitjs/client`.
 
 ```bash
-npm i otpkit @otpkitjs/store-memory @otpkitjs/provider-console
+npm i @otpkitjs/core @otpkitjs/store-memory @otpkitjs/provider-console
 ```
 
 For production, swap `store-memory` for `store-redis` or `store-sequelize` (see [Stores](#stores)).
 
 ```ts
-import { createOtpService } from "otpkit";
+import { createOtpService } from "@otpkitjs/core";
 import { memoryStore } from "@otpkitjs/store-memory";
 import { consoleProvider } from "@otpkitjs/provider-console";
 
@@ -33,7 +33,7 @@ if (!result.ok) console.log(result.reason); // "invalid" | "not_found" | "too_ma
 
 | Package | Purpose |
 |---|---|
-| `otpkit` | Core: generate, hash, verify, attempts, resend, rate limits. No runtime dependencies. |
+| `@otpkitjs/core` | Core: generate, hash, verify, attempts, resend, rate limits. No runtime dependencies. |
 | `@otpkitjs/store-redis` | Redis store via `ioredis` (Redis 6+, Valkey, ElastiCache, Upstash) |
 | `@otpkitjs/store-sequelize` | SQL store via Sequelize 6 (Postgres, MySQL, MariaDB) |
 | `@otpkitjs/store-memory` | In-process store for development and tests. Not for production. |
@@ -51,7 +51,7 @@ Every store passes the same contract test suite: TTL expiry, tenant isolation, a
 ### Redis
 
 ```bash
-npm i otpkit @otpkitjs/store-redis ioredis
+npm i @otpkitjs/core @otpkitjs/store-redis ioredis
 ```
 
 ```ts
@@ -66,7 +66,7 @@ Records are hashes with a TTL, so Redis expires them on its own.
 ### Sequelize (Postgres, MySQL, MariaDB)
 
 ```bash
-npm i otpkit @otpkitjs/store-sequelize
+npm i @otpkitjs/core @otpkitjs/store-sequelize
 ```
 
 Create the tables in a migration:
@@ -227,7 +227,7 @@ Show end users one generic message for every verify failure, so responses do not
 ## Writing a provider
 
 ```ts
-import type { OtpProvider } from "otpkit";
+import type { OtpProvider } from "@otpkitjs/core";
 
 export const mySms: OtpProvider = {
   name: "my-sms",

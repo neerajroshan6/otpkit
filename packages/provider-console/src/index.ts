@@ -1,4 +1,4 @@
-import type { OtpMessage, OtpProvider } from "otpkit";
+import type { OtpMessage, OtpProvider } from "@otpkitjs/core";
 
 export interface ConsoleProviderOptions {
   /** Output sink; defaults to console.log. */

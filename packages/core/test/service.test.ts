@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { createOtpService, OtpError, type OtpEvent, type OtpMessage, type OtpProvider, type OtpKitConfig } from "otpkit";
+import { createOtpService, OtpError, type OtpEvent, type OtpMessage, type OtpProvider, type OtpKitConfig } from "@otpkitjs/core";
 import { memoryStore } from "@otpkitjs/store-memory";
 
 const SECRET = "test-secret-that-is-at-least-32-bytes-long";

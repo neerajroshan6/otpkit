@@ -51,7 +51,7 @@
     "sdk"
   ],
   "devDependencies": {
-    "otpkit": "0.1.0",
+    "@otpkitjs/core": "0.1.0",
     "@otpkitjs/server": "0.1.0",
     "@otpkitjs/store-memory": "0.1.0"
   }

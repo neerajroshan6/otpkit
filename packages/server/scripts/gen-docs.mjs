@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { buildServer, hashApiKey } from "../dist/index.js";
-import { createOtpService } from "otpkit";
+import { createOtpService } from "@otpkitjs/core";
 import { memoryStore } from "@otpkitjs/store-memory";
 
 const out = (name) => fileURLToPath(new URL(`../${name}`, import.meta.url));

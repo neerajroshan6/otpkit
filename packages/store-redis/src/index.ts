@@ -1,5 +1,5 @@
 import type { Redis } from "ioredis";
-import type { OtpRecord, OtpStore } from "otpkit";
+import type { OtpRecord, OtpStore } from "@otpkitjs/core";
 
 export interface RedisStoreOptions {
   /** Key prefix, so otpkit keys never collide with other data. */

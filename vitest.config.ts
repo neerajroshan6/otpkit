@@ -16,7 +16,7 @@ export default defineConfig({
       "@otpkitjs/metrics-prometheus": pkg("metrics-prometheus"),
       "@otpkitjs/server": pkg("server"),
       "@otpkitjs/client": pkg("client"),
-      otpkit: pkg("core"),
+      "@otpkitjs/core": pkg("core"),
     },
   },
   test: {

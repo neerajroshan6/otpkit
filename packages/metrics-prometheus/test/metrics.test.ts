@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createOtpService, type OtpMessage, type OtpProvider } from "otpkit";
+import { createOtpService, type OtpMessage, type OtpProvider } from "@otpkitjs/core";
 import { memoryStore } from "@otpkitjs/store-memory";
 import { prometheusMetrics } from "@otpkitjs/metrics-prometheus";
 

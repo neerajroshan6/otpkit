@@ -3,7 +3,7 @@
 Prometheus metrics for otpkit events.
 
 ```bash
-npm i @otpkitjs/metrics-prometheus otpkit prom-client
+npm i @otpkitjs/metrics-prometheus @otpkitjs/core prom-client
 ```
 
 Full documentation and examples: https://github.com/neerajroshan6/otpkit#readme

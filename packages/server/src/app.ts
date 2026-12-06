@@ -1,6 +1,6 @@
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import swagger from "@fastify/swagger";
-import { OtpError, type OtpErrorCode, type OtpService } from "otpkit";
+import { OtpError, type OtpErrorCode, type OtpService } from "@otpkitjs/core";
 import type { Registry } from "prom-client";
 import { bearerToken, findApiKey, hashApiKey, type ApiKey } from "./auth.js";
 import { deliverySchema, healthSchema, resendSchema, sendSchema, verifySchema } from "./schemas.js";
