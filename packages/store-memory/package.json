@@ -1,6 +1,6 @@
 {
   "name": "@otpkitjs/store-memory",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "In-memory OtpStore for otpkit development and tests",
   "license": "MIT",
   "author": "Neeraj Roshan",
@@ -55,7 +55,7 @@
     "@otpkitjs/core": ">=0.1.0 <1.0.0"
   },
   "devDependencies": {
-    "@otpkitjs/core": "0.1.0",
-    "@otpkitjs/store-tests": "0.1.0"
+    "@otpkitjs/core": "0.1.1",
+    "@otpkitjs/store-tests": "0.1.1"
   }
 }
