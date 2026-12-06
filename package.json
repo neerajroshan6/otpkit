@@ -25,7 +25,7 @@
     "test:db": "OTPKIT_REDIS_URL=redis://127.0.0.1:56379/0 OTPKIT_PG_URL=postgres://otpkit:otpkit-local-test@127.0.0.1:55432/otpkit_test vitest run",
     "changeset": "changeset",
     "release": "npm run build && changeset publish",
-    "version-packages": "changeset version && npm install --package-lock-only --no-audit --no-fund && npm run build && npm run docs -w @otpkit/server"
+    "version-packages": "changeset version && npm install --package-lock-only --no-audit --no-fund && npm run build && npm run docs -w @otpkitjs/server"
   },
   "devDependencies": {
     "@changesets/cli": "2.29.4",

@@ -1,6 +1,6 @@
 // Example config for `otpkit-server start --config ./otpkit.config.mjs`.
 // Every secret comes from the environment; nothing secret lives in this file.
-import { defineConfig } from "@otpkit/server";
+import { defineConfig } from "@otpkitjs/server";
 
 const required = (name) => {
   const value = process.env[name];
@@ -11,23 +11,23 @@ const required = (name) => {
 async function store() {
   if (process.env.REDIS_URL) {
     const { Redis } = await import("ioredis");
-    const { redisStore } = await import("@otpkit/store-redis");
+    const { redisStore } = await import("@otpkitjs/store-redis");
     return redisStore(new Redis(process.env.REDIS_URL));
   }
   if (process.env.DATABASE_URL) {
     const { Sequelize } = await import("sequelize");
-    const { sequelizeStore } = await import("@otpkit/store-sequelize");
+    const { sequelizeStore } = await import("@otpkitjs/store-sequelize");
     const s = sequelizeStore(new Sequelize(process.env.DATABASE_URL, { logging: false }));
     setInterval(() => s.cleanup().catch(console.error), 10 * 60 * 1000).unref();
     return s;
   }
-  const { memoryStore } = await import("@otpkit/store-memory");
+  const { memoryStore } = await import("@otpkitjs/store-memory");
   return memoryStore();
 }
 
 async function smsProvider() {
   // Replace with a real SMS provider adapter for production.
-  const { consoleProvider } = await import("@otpkit/provider-console");
+  const { consoleProvider } = await import("@otpkitjs/provider-console");
   return consoleProvider();
 }
 

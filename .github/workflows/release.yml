@@ -34,7 +34,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - run: npm run docs:check -w @otpkit/server
+      - run: npm run docs:check -w @otpkitjs/server
       # v1 matches @changesets/cli v2; action v2 needs CLI v3, which needs Node 22.11+.
       - uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1.9.0
         with:
@@ -45,5 +45,6 @@ jobs:
           createGithubReleases: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Only needed until trusted publishing is configured on npmjs.com.
+          # Granular npm token; setup-node's .npmrc reads NODE_AUTH_TOKEN, changesets/action reads NPM_TOKEN.
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}

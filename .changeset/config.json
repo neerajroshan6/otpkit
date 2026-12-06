@@ -5,7 +5,7 @@
   "fixed": [
     [
       "otpkit",
-      "@otpkit/*"
+      "@otpkitjs/*"
     ]
   ],
   "linked": [],

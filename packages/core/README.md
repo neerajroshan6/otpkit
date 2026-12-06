@@ -5,18 +5,18 @@ Secure, configurable one-time passwords for Node.js. Bring your own storage (Red
 Use it two ways:
 
 - **Library:** `createOtpService()` inside your Node app.
-- **Microservice:** run `@otpkit/server` and call its REST API from any language, or from Node with `@otpkit/client`.
+- **Microservice:** run `@otpkitjs/server` and call its REST API from any language, or from Node with `@otpkitjs/client`.
 
 ```bash
-npm i otpkit @otpkit/store-memory @otpkit/provider-console
+npm i otpkit @otpkitjs/store-memory @otpkitjs/provider-console
 ```
 
 For production, swap `store-memory` for `store-redis` or `store-sequelize` (see [Stores](#stores)).
 
 ```ts
 import { createOtpService } from "otpkit";
-import { memoryStore } from "@otpkit/store-memory";
-import { consoleProvider } from "@otpkit/provider-console";
+import { memoryStore } from "@otpkitjs/store-memory";
+import { consoleProvider } from "@otpkitjs/provider-console";
 
 const otp = createOtpService({
   store: memoryStore(),
@@ -34,15 +34,15 @@ if (!result.ok) console.log(result.reason); // "invalid" | "not_found" | "too_ma
 | Package | Purpose |
 |---|---|
 | `otpkit` | Core: generate, hash, verify, attempts, resend, rate limits. No runtime dependencies. |
-| `@otpkit/store-redis` | Redis store via `ioredis` (Redis 6+, Valkey, ElastiCache, Upstash) |
-| `@otpkit/store-sequelize` | SQL store via Sequelize 6 (Postgres, MySQL, MariaDB) |
-| `@otpkit/store-memory` | In-process store for development and tests. Not for production. |
-| `@otpkit/store-tests` | Contract test suite every store adapter must pass |
-| `@otpkit/provider-console` | Prints messages instead of sending; refuses to run in production |
-| `@otpkit/totp` | RFC 6238 TOTP for authenticator apps, with replay protection |
-| `@otpkit/metrics-prometheus` | Prometheus counters from otpkit events |
-| `@otpkit/server` | REST microservice: API keys, OpenAPI, delivery webhooks, `/metrics`, Docker |
-| `@otpkit/client` | Typed server-to-server client for `@otpkit/server` |
+| `@otpkitjs/store-redis` | Redis store via `ioredis` (Redis 6+, Valkey, ElastiCache, Upstash) |
+| `@otpkitjs/store-sequelize` | SQL store via Sequelize 6 (Postgres, MySQL, MariaDB) |
+| `@otpkitjs/store-memory` | In-process store for development and tests. Not for production. |
+| `@otpkitjs/store-tests` | Contract test suite every store adapter must pass |
+| `@otpkitjs/provider-console` | Prints messages instead of sending; refuses to run in production |
+| `@otpkitjs/totp` | RFC 6238 TOTP for authenticator apps, with replay protection |
+| `@otpkitjs/metrics-prometheus` | Prometheus counters from otpkit events |
+| `@otpkitjs/server` | REST microservice: API keys, OpenAPI, delivery webhooks, `/metrics`, Docker |
+| `@otpkitjs/client` | Typed server-to-server client for `@otpkitjs/server` |
 
 Every store passes the same contract test suite: TTL expiry, tenant isolation, atomic attempt counting, single-use consume and compare-and-swap replace under concurrency.
 
@@ -51,12 +51,12 @@ Every store passes the same contract test suite: TTL expiry, tenant isolation, a
 ### Redis
 
 ```bash
-npm i otpkit @otpkit/store-redis ioredis
+npm i otpkit @otpkitjs/store-redis ioredis
 ```
 
 ```ts
 import { Redis } from "ioredis";
-import { redisStore } from "@otpkit/store-redis";
+import { redisStore } from "@otpkitjs/store-redis";
 
 const store = redisStore(new Redis(process.env.REDIS_URL!), { prefix: "otpkit:" });
 ```
@@ -66,14 +66,14 @@ Records are hashes with a TTL, so Redis expires them on its own.
 ### Sequelize (Postgres, MySQL, MariaDB)
 
 ```bash
-npm i otpkit @otpkit/store-sequelize
+npm i otpkit @otpkitjs/store-sequelize
 ```
 
 Create the tables in a migration:
 
 ```js
 // migrations/20260101000000-create-otpkit-tables.js
-const { createOtpkitTables, dropOtpkitTables } = require("@otpkit/store-sequelize");
+const { createOtpkitTables, dropOtpkitTables } = require("@otpkitjs/store-sequelize");
 
 module.exports = {
   up: (queryInterface) => createOtpkitTables(queryInterface),
@@ -82,7 +82,7 @@ module.exports = {
 ```
 
 ```ts
-import { sequelizeStore } from "@otpkit/store-sequelize";
+import { sequelizeStore } from "@otpkitjs/store-sequelize";
 
 const store = sequelizeStore(sequelize); // your existing Sequelize instance
 
@@ -95,7 +95,7 @@ Reads already ignore expired rows, so a missed cleanup never lets an expired cod
 ## TOTP (authenticator apps)
 
 ```ts
-import { generateTotpSecret, totpKeyUri, createTotpVerifier } from "@otpkit/totp";
+import { generateTotpSecret, totpKeyUri, createTotpVerifier } from "@otpkitjs/totp";
 
 const secret = generateTotpSecret(); // store encrypted at rest, per user
 const uri = totpKeyUri({ secret, issuer: "Acme", account: "user@example.com" }); // render as a QR code
@@ -112,7 +112,7 @@ SHA1/SHA256/SHA512, 6-8 digits, ±1 step of clock drift by default. A token cann
 `onEvent` receives `sent`, `provider_failed`, `send_failed`, `rate_limited`, `verified`, `verify_failed` and `delivery` events. Events never carry codes or recipients. A listener that throws is logged and never breaks the OTP flow.
 
 ```ts
-import { prometheusMetrics } from "@otpkit/metrics-prometheus";
+import { prometheusMetrics } from "@otpkitjs/metrics-prometheus";
 
 const metrics = prometheusMetrics(); // or { registry: promClient.register, tenantLabel: true }
 const otp = createOtpService({ ...config, onEvent: [metrics.onEvent, auditLog] });
@@ -129,14 +129,14 @@ sum(rate(otpkit_verify_total{result="ok"}[5m])) / sum(rate(otpkit_verify_total[5
 
 ## Delivery reports
 
-Providers can return `{ messageId }` from `send` and implement `parseDeliveryReport`, which must verify the provider's webhook signature. Pass inbound webhooks to `otp.handleDeliveryReport(providerName, { headers, body, rawBody })`; each report is emitted as a `delivery` event. `@otpkit/server` exposes this at `POST /v1/webhooks/delivery/:provider`.
+Providers can return `{ messageId }` from `send` and implement `parseDeliveryReport`, which must verify the provider's webhook signature. Pass inbound webhooks to `otp.handleDeliveryReport(providerName, { headers, body, rawBody })`; each report is emitted as a `delivery` event. `@otpkitjs/server` exposes this at `POST /v1/webhooks/delivery/:provider`.
 
-## Microservice: `@otpkit/server`
+## Microservice: `@otpkitjs/server`
 
 ```bash
-npm i @otpkit/server @otpkit/store-redis ioredis
+npm i @otpkitjs/server @otpkitjs/store-redis ioredis
 npx otpkit-server gen-key            # prints apiKey (give to the caller) and keyHash (put in config)
-cp node_modules/@otpkit/server/examples/otpkit.config.mjs .
+cp node_modules/@otpkitjs/server/examples/otpkit.config.mjs .
 OTPKIT_SECRET=... OTPKIT_API_KEY_HASH=... REDIS_URL=... npx otpkit-server start
 ```
 
@@ -163,7 +163,7 @@ The package ships `openapi.json` and `otpkit.postman_collection.json` (variables
 ### Client
 
 ```ts
-import { createOtpClient, OtpClientError } from "@otpkit/client";
+import { createOtpClient, OtpClientError } from "@otpkitjs/client";
 
 const client = createOtpClient({ baseUrl: process.env.OTPKIT_URL!, apiKey: process.env.OTPKIT_API_KEY! });
 const { requestId } = await client.send({ recipient, channel: "sms", purpose: "login", clientIp: req.ip });

@@ -11,7 +11,7 @@ export interface ConsoleProviderOptions {
  */
 export function consoleProvider(options: ConsoleProviderOptions = {}): OtpProvider {
   if (process.env["NODE_ENV"] === "production")
-    throw new Error("@otpkit/provider-console must not be used in production");
+    throw new Error("@otpkitjs/provider-console must not be used in production");
   const write = options.write ?? ((line: string) => console.log(line));
   return {
     name: "console",

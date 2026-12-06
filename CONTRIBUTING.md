@@ -45,7 +45,7 @@ Use synthetic data only in tests and examples (e.g. `9000000001`, `user@example.
 4. Run the contract suite:
 
    ```ts
-   import { runStoreContract } from "@otpkit/store-tests";
+   import { runStoreContract } from "@otpkitjs/store-tests";
    runStoreContract("redisStore", { create: () => redisStore(client), teardown: () => client.flushdb() });
    ```
 

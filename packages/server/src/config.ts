@@ -1,7 +1,7 @@
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { createOtpService, type OtpEventListener, type OtpKitConfig } from "otpkit";
-import { prometheusMetrics } from "@otpkit/metrics-prometheus";
+import { prometheusMetrics } from "@otpkitjs/metrics-prometheus";
 import type { FastifyInstance } from "fastify";
 import type { ApiKey } from "./auth.js";
 import { buildServer, type ServerOptions } from "./app.js";

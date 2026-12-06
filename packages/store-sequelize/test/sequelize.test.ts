@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Sequelize } from "sequelize";
-import { runStoreContract } from "@otpkit/store-tests";
-import { createOtpkitTables, dropOtpkitTables, sequelizeStore } from "@otpkit/store-sequelize";
+import { runStoreContract } from "@otpkitjs/store-tests";
+import { createOtpkitTables, dropOtpkitTables, sequelizeStore } from "@otpkitjs/store-sequelize";
 
 const url = process.env["OTPKIT_PG_URL"];
 

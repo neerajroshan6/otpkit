@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { memoryStore } from "@otpkit/store-memory";
-import { base32Decode, base32Encode, checkTotp, createTotpVerifier, generateTotp, generateTotpSecret, totpKeyUri } from "@otpkit/totp";
+import { memoryStore } from "@otpkitjs/store-memory";
+import { base32Decode, base32Encode, checkTotp, createTotpVerifier, generateTotp, generateTotpSecret, totpKeyUri } from "@otpkitjs/totp";
 
 // RFC 6238 Appendix B test secrets.
 const SHA1 = base32Encode(Buffer.from("12345678901234567890"));

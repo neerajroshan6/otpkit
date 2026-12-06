@@ -21,7 +21,7 @@ export interface OtpRecord {
 
 /**
  * Storage backend. Implementations must pass `runStoreContract` from
- * `@otpkit/store-tests`, which checks TTL, single use and atomicity.
+ * `@otpkitjs/store-tests`, which checks TTL, single use and atomicity.
  */
 export interface OtpStore {
   /** Inserts or replaces the record; it must disappear after `ttlSec`. */

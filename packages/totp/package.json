@@ -1,5 +1,5 @@
 {
-  "name": "@otpkit/totp",
+  "name": "@otpkitjs/totp",
   "version": "0.1.0",
   "description": "RFC 6238 TOTP (authenticator apps) with replay protection for otpkit",
   "license": "MIT",
@@ -57,6 +57,6 @@
   },
   "devDependencies": {
     "otpkit": "0.1.0",
-    "@otpkit/store-memory": "0.1.0"
+    "@otpkitjs/store-memory": "0.1.0"
   }
 }

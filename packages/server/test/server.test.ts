@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import type { OtpMessage, OtpProvider } from "otpkit";
-import { memoryStore } from "@otpkit/store-memory";
-import { hashApiKey, serverFromConfig, type ServerConfig } from "@otpkit/server";
+import { memoryStore } from "@otpkitjs/store-memory";
+import { hashApiKey, serverFromConfig, type ServerConfig } from "@otpkitjs/server";
 
 const SECRET = "test-secret-that-is-at-least-32-bytes-long";
 const KEY_A = "otpk_test_key_tenant_a";

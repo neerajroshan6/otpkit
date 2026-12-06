@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createOtpService, type OtpMessage, type OtpProvider } from "otpkit";
-import { memoryStore } from "@otpkit/store-memory";
-import { prometheusMetrics } from "@otpkit/metrics-prometheus";
+import { memoryStore } from "@otpkitjs/store-memory";
+import { prometheusMetrics } from "@otpkitjs/metrics-prometheus";
 
 const SECRET = "test-secret-that-is-at-least-32-bytes-long";
 

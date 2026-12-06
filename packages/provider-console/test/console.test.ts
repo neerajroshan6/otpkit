@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { consoleProvider } from "@otpkit/provider-console";
+import { consoleProvider } from "@otpkitjs/provider-console";
 
 describe("consoleProvider", () => {
   afterEach(() => vi.unstubAllEnvs());

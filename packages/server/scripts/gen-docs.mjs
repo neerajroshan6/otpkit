@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { buildServer, hashApiKey } from "../dist/index.js";
 import { createOtpService } from "otpkit";
-import { memoryStore } from "@otpkit/store-memory";
+import { memoryStore } from "@otpkitjs/store-memory";
 
 const out = (name) => fileURLToPath(new URL(`../${name}`, import.meta.url));
 
@@ -73,7 +73,7 @@ if (process.argv.includes("--check")) {
     }
   });
   if (stale.length) {
-    console.error(`Out of date: ${stale.map(([n]) => n).join(", ")}. Run: npm run docs -w @otpkit/server`);
+    console.error(`Out of date: ${stale.map(([n]) => n).join(", ")}. Run: npm run docs -w @otpkitjs/server`);
     process.exit(1);
   }
 } else {

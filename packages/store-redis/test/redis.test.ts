@@ -1,7 +1,7 @@
 import { afterAll, describe, it } from "vitest";
 import { Redis } from "ioredis";
-import { runStoreContract } from "@otpkit/store-tests";
-import { redisStore } from "@otpkit/store-redis";
+import { runStoreContract } from "@otpkitjs/store-tests";
+import { redisStore } from "@otpkitjs/store-redis";
 
 const url = process.env["OTPKIT_REDIS_URL"];
 

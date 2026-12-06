@@ -25,13 +25,13 @@ You get an acknowledgement within 7 days. Confirmed issues are fixed in a new re
 
 ## Scope
 
-In scope: code in this repository and the packages published from it (`otpkit`, `@otpkit/*`). Examples: a code that verifies twice, a bypass of attempt limits, rate limits or tenant isolation, a code or recipient leaking into logs, events or responses, or an API key check that can be skipped.
+In scope: code in this repository and the packages published from it (`otpkit`, `@otpkitjs/*`). Examples: a code that verifies twice, a bypass of attempt limits, rate limits or tenant isolation, a code or recipient leaking into logs, events or responses, or an API key check that can be skipped.
 
-Out of scope: vulnerabilities in your own provider adapters or deployment, missing rate limiting in front of `@otpkit/server` beyond what it documents, and reports from automated scanners without a demonstrated impact.
+Out of scope: vulnerabilities in your own provider adapters or deployment, missing rate limiting in front of `@otpkitjs/server` beyond what it documents, and reports from automated scanners without a demonstrated impact.
 
 ## Deployment notes
 
 - Load `secret` and API keys from environment variables or a secrets manager. The server config holds API key hashes only.
-- Keep `@otpkit/client` on servers. It holds an API key and refuses to run in browsers or React Native.
-- Store TOTP secrets encrypted at rest. `@otpkit/totp` never persists them.
+- Keep `@otpkitjs/client` on servers. It holds an API key and refuses to run in browsers or React Native.
+- Store TOTP secrets encrypted at rest. `@otpkitjs/totp` never persists them.
 - Set `trustProxy` only when the server sits behind a proxy you control.

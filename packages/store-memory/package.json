@@ -1,5 +1,5 @@
 {
-  "name": "@otpkit/store-memory",
+  "name": "@otpkitjs/store-memory",
   "version": "0.1.0",
   "description": "In-memory OtpStore for otpkit development and tests",
   "license": "MIT",
@@ -49,6 +49,6 @@
   },
   "devDependencies": {
     "otpkit": "0.1.0",
-    "@otpkit/store-tests": "0.1.0"
+    "@otpkitjs/store-tests": "0.1.0"
   }
 }

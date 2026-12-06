@@ -21,31 +21,31 @@
       "otpkit": [
         "./packages/core/src/index.ts"
       ],
-      "@otpkit/store-tests": [
+      "@otpkitjs/store-tests": [
         "./packages/store-tests/src/index.ts"
       ],
-      "@otpkit/store-memory": [
+      "@otpkitjs/store-memory": [
         "./packages/store-memory/src/index.ts"
       ],
-      "@otpkit/provider-console": [
+      "@otpkitjs/provider-console": [
         "./packages/provider-console/src/index.ts"
       ],
-      "@otpkit/store-redis": [
+      "@otpkitjs/store-redis": [
         "./packages/store-redis/src/index.ts"
       ],
-      "@otpkit/store-sequelize": [
+      "@otpkitjs/store-sequelize": [
         "./packages/store-sequelize/src/index.ts"
       ],
-      "@otpkit/totp": [
+      "@otpkitjs/totp": [
         "./packages/totp/src/index.ts"
       ],
-      "@otpkit/metrics-prometheus": [
+      "@otpkitjs/metrics-prometheus": [
         "./packages/metrics-prometheus/src/index.ts"
       ],
-      "@otpkit/server": [
+      "@otpkitjs/server": [
         "./packages/server/src/index.ts"
       ],
-      "@otpkit/client": [
+      "@otpkitjs/client": [
         "./packages/client/src/index.ts"
       ]
     },

@@ -1,9 +1,9 @@
-# @otpkit/store-redis
+# @otpkitjs/store-redis
 
 Redis OtpStore for otpkit (Redis 6+, Valkey, ElastiCache, Upstash).
 
 ```bash
-npm i @otpkit/store-redis otpkit ioredis
+npm i @otpkitjs/store-redis otpkit ioredis
 ```
 
 Full documentation and examples: https://github.com/neerajroshan6/otpkit#readme

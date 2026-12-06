@@ -1,9 +1,9 @@
-# @otpkit/store-sequelize
+# @otpkitjs/store-sequelize
 
 Sequelize OtpStore for otpkit (Postgres, MySQL, MariaDB).
 
 ```bash
-npm i @otpkit/store-sequelize otpkit sequelize
+npm i @otpkitjs/store-sequelize otpkit sequelize
 ```
 
 Full documentation and examples: https://github.com/neerajroshan6/otpkit#readme

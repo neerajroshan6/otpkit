@@ -72,10 +72,10 @@ export interface OtpClient {
   resend(params: ResendParams): Promise<SendResult>;
 }
 
-/** Server-to-server client for `@otpkit/server`. */
+/** Server-to-server client for `@otpkitjs/server`. */
 export function createOtpClient(options: OtpClientOptions): OtpClient {
   if (inBrowserOrReactNative() && !options.dangerouslyAllowBrowser)
-    throw new Error("@otpkit/client holds an API key and must run on a server. Call your own backend from browser or React Native apps.");
+    throw new Error("@otpkitjs/client holds an API key and must run on a server. Call your own backend from browser or React Native apps.");
   if (!options.apiKey) throw new Error("apiKey is required");
   const base = options.baseUrl.replace(/\/+$/, "");
   const doFetch = options.fetch ?? globalThis.fetch;

@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 import type { OtpMessage } from "otpkit";
-import { memoryStore } from "@otpkit/store-memory";
-import { hashApiKey, serverFromConfig } from "@otpkit/server";
-import { createOtpClient, OtpClientError } from "@otpkit/client";
+import { memoryStore } from "@otpkitjs/store-memory";
+import { hashApiKey, serverFromConfig } from "@otpkitjs/server";
+import { createOtpClient, OtpClientError } from "@otpkitjs/client";
 
 const KEY = "otpk_client_test_key";
 let app: FastifyInstance;

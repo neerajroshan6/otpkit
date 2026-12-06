@@ -1,5 +1,5 @@
 {
-  "name": "@otpkit/provider-console",
+  "name": "@otpkitjs/provider-console",
   "version": "0.1.0",
   "description": "Console OtpProvider for otpkit local development",
   "license": "MIT",
