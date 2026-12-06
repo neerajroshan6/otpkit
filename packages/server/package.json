@@ -1,6 +1,6 @@
 {
   "name": "@otpkitjs/server",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Ready-to-run REST server for otpkit with OpenAPI docs and Prometheus metrics",
   "license": "MIT",
   "author": "Neeraj Roshan",
@@ -62,14 +62,14 @@
     "otpkit-server": "./dist/cli.js"
   },
   "dependencies": {
-    "@otpkitjs/core": "^0.1.0",
-    "@otpkitjs/metrics-prometheus": "^0.1.0",
+    "@otpkitjs/core": "^0.1.1",
+    "@otpkitjs/metrics-prometheus": "^0.1.1",
     "fastify": "4.29.1",
     "@fastify/swagger": "8.15.0",
     "prom-client": "15.1.3"
   },
   "devDependencies": {
-    "@otpkitjs/store-memory": "0.1.0",
-    "@otpkitjs/provider-console": "0.1.0"
+    "@otpkitjs/store-memory": "0.1.1",
+    "@otpkitjs/provider-console": "0.1.1"
   }
 }

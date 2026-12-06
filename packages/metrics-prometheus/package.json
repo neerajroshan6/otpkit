@@ -1,6 +1,6 @@
 {
   "name": "@otpkitjs/metrics-prometheus",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Prometheus metrics for otpkit events",
   "license": "MIT",
   "author": "Neeraj Roshan",
@@ -55,7 +55,7 @@
     "prom-client": "^15.0.0"
   },
   "devDependencies": {
-    "@otpkitjs/core": "0.1.0",
+    "@otpkitjs/core": "0.1.1",
     "prom-client": "15.1.3"
   }
 }
