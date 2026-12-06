@@ -21,6 +21,8 @@ All packages share one version (`fixed` group), so a bump to any package release
 
 On push to `main`, the Release workflow opens a "Version Packages" PR with bumped versions and CHANGELOGs. Merging it publishes to npm with provenance and creates GitHub releases. Nobody publishes from a laptop.
 
+Publishing uses npm trusted publishing: each package on npmjs.com trusts `.github/workflows/release.yml` in this repo, and the workflow authenticates through GitHub OIDC. There is no npm token in the repo or its secrets. npm accepts a trusted publisher only for a package that already exists, so a new package needs one manual `npm publish --access public` by an npm owner with 2FA, then the trusted publisher setting on npmjs.com, before the workflow can release it.
+
 While on 0.x, a `minor` changeset is a breaking change and `patch` is everything else.
 
 Use synthetic data only in tests and examples (e.g. `9000000001`, `user@example.com`, `203.0.113.x`).
