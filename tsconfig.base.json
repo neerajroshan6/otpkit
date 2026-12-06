@@ -48,6 +48,7 @@
       "@otpkit/client": [
         "./packages/client/src/index.ts"
       ]
-    }
+    },
+    "resolveJsonModule": true
   }
 }

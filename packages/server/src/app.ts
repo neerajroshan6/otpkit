@@ -4,6 +4,8 @@ import { OtpError, type OtpErrorCode, type OtpService } from "otpkit";
 import type { Registry } from "prom-client";
 import { bearerToken, findApiKey, hashApiKey, type ApiKey } from "./auth.js";
 import { deliverySchema, healthSchema, resendSchema, sendSchema, verifySchema } from "./schemas.js";
+// Bundled at build time, so the spec always reports the published version.
+import { version } from "../package.json";
 
 export interface ServerOptions {
   otp: OtpService;
@@ -75,7 +77,7 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
   if (options.docs ?? true) {
     await app.register(swagger, {
       openapi: {
-        info: { title: "otpkit server", version: "0.1.0", description: "One-time password service built on otpkit." },
+        info: { title: "otpkit server", version, description: "One-time password service built on otpkit." },
         components: { securitySchemes: { apiKey: { type: "http", scheme: "bearer", description: "API key from `otpkit-server gen-key`" } } },
       },
     });
