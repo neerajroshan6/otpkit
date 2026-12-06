@@ -38,10 +38,15 @@
   },
   "keywords": [
     "otp",
+    "otpkit",
+    "one-time-password",
     "2fa",
     "verification",
+    "authentication",
     "sms",
-    "one-time-password"
+    "rate-limit",
+    "typescript",
+    "nodejs"
   ],
   "scripts": {
     "build": "tsup src/index.ts --format esm,cjs --dts --clean",

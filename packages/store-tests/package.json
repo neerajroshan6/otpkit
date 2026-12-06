@@ -36,6 +36,13 @@
   "engines": {
     "node": ">=18"
   },
+  "keywords": [
+    "otp",
+    "otpkit",
+    "store",
+    "contract-tests",
+    "testing"
+  ],
   "scripts": {
     "build": "tsup src/index.ts --format esm,cjs --dts --clean",
     "typecheck": "tsc -p tsconfig.json"
