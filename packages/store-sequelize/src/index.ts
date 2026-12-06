@@ -89,6 +89,23 @@ export function sequelizeStore(sequelize: Sequelize, options: SequelizeStoreOpti
     purge_at: { [Op.gt]: now() },
   });
 
+  function toRow(record: OtpRecord, ttlSec: number) {
+    return {
+      tenant_id: record.tenantId,
+      request_id: record.requestId,
+      purpose: record.purpose,
+      channel: record.channel,
+      recipient_hash: record.recipientHash,
+      code_hash: record.codeHash,
+      attempts: record.attempts,
+      resend_count: record.resendCount,
+      created_at: record.createdAt,
+      last_sent_at: record.lastSentAt,
+      expires_at: record.expiresAt,
+      purge_at: now() + ttlSec * 1000,
+    };
+  }
+
   function toRecord(row: Model): OtpRecord {
     const r = row.get({ plain: true }) as Record<string, unknown>;
     return {
@@ -108,20 +125,15 @@ export function sequelizeStore(sequelize: Sequelize, options: SequelizeStoreOpti
 
   return {
     async save(record, ttlSec) {
-      await Requests.upsert({
-        tenant_id: record.tenantId,
-        request_id: record.requestId,
-        purpose: record.purpose,
-        channel: record.channel,
-        recipient_hash: record.recipientHash,
-        code_hash: record.codeHash,
-        attempts: record.attempts,
-        resend_count: record.resendCount,
-        created_at: record.createdAt,
-        last_sent_at: record.lastSentAt,
-        expires_at: record.expiresAt,
-        purge_at: now() + ttlSec * 1000,
+      await Requests.upsert(toRow(record, ttlSec));
+    },
+
+    async replace(record, ttlSec, expectedResendCount) {
+      // One conditional UPDATE, so the check and the write are atomic.
+      const [affected] = await Requests.update(toRow(record, ttlSec), {
+        where: { ...live(record.tenantId, record.requestId), resend_count: expectedResendCount },
       });
+      return affected === 1;
     },
 
     async get(tenantId, requestId) {

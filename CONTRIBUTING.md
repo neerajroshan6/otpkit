@@ -37,9 +37,10 @@ Use synthetic data only in tests and examples (e.g. `9000000001`, `user@example.
    | `get(tenantId, requestId)` | `null` when missing or expired. |
    | `incrementAttempts` | Atomic. Returns the new count, `null` when missing. |
    | `consume` | Atomic delete. Returns `true` for exactly one caller. |
+   | `replace(record, ttlSec, expectedResendCount)` | Atomic compare-and-swap: writes only if the record exists and its `resendCount` matches. Resets the TTL. `true` for exactly one caller. |
    | `hit(key, windowSec)` | Fixed-window counter. Atomic. |
 
-   Typical atomic primitives: Redis `INCR` / `DEL`, SQL `UPDATE ... RETURNING` / `DELETE ... RETURNING`, MongoDB `findOneAndUpdate` with `$inc`, DynamoDB `UpdateItem ADD` with a condition expression.
+   Typical atomic primitives: Redis `INCR` / `DEL` / Lua scripts, SQL `UPDATE ... RETURNING` / conditional `UPDATE ... WHERE` / `DELETE ... RETURNING`, MongoDB `findOneAndUpdate` with `$inc`, DynamoDB `UpdateItem ADD` with a condition expression.
 
 4. Run the contract suite:
 
@@ -48,6 +49,6 @@ Use synthetic data only in tests and examples (e.g. `9000000001`, `user@example.
    runStoreContract("redisStore", { create: () => redisStore(client), teardown: () => client.flushdb() });
    ```
 
-   An adapter that fails any contract test will not be merged. The suite checks TTL expiry, tenant isolation, atomic attempts under concurrency and single-use consume, which the core's security guarantees depend on.
+   An adapter that fails any contract test will not be merged. The suite checks TTL expiry, tenant isolation, atomic attempts, single-use consume and compare-and-swap replace under concurrency, which the core's security guarantees depend on.
 
 5. Breaking changes to the `OtpStore` interface need a major version bump of `otpkit`.

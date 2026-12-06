@@ -17,6 +17,15 @@ local n = redis.call("INCR", KEYS[1])
 if n == 1 then redis.call("EXPIRE", KEYS[1], ARGV[1]) end
 return n`;
 
+// Compare-and-swap on resendCount; ARGV: ttl, expected count, then field/value pairs.
+const REPLACE = `
+local current = redis.call("HGET", KEYS[1], "resendCount")
+if current == false or current ~= ARGV[2] then return 0 end
+redis.call("DEL", KEYS[1])
+redis.call("HSET", KEYS[1], unpack(ARGV, 3))
+redis.call("EXPIRE", KEYS[1], ARGV[1])
+return 1`;
+
 const NUMBER_FIELDS = ["attempts", "resendCount", "createdAt", "lastSentAt", "expiresAt"] as const;
 
 /**
@@ -50,6 +59,12 @@ export function redisStore(client: Redis, options: RedisStoreOptions = {}): OtpS
 
     async consume(tenantId, requestId) {
       return (await client.del(recordKey(tenantId, requestId))) === 1;
+    },
+
+    async replace(record, ttlSec, expectedResendCount) {
+      const pairs = Object.entries(record).flatMap(([k, v]) => [k, String(v)]);
+      const key = recordKey(record.tenantId, record.requestId);
+      return Number(await client.eval(REPLACE, 1, key, ttlSec, String(expectedResendCount), ...pairs)) === 1;
     },
 
     async hit(key, windowSec) {

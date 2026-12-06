@@ -47,6 +47,13 @@ export function memoryStore(options: MemoryStoreOptions = {}): OtpStore {
       const k = key(tenantId, requestId);
       return live(records, k) !== undefined && records.delete(k);
     },
+    async replace(record, ttlSec, expectedResendCount) {
+      const k = key(record.tenantId, record.requestId);
+      const entry = live(records, k);
+      if (!entry || entry.value.resendCount !== expectedResendCount) return false;
+      records.set(k, { value: { ...record }, expiresAt: now() + ttlSec * 1000 });
+      return true;
+    },
     async hit(k, windowSec) {
       const entry = live(counters, k);
       if (entry) return ++entry.value;

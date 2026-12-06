@@ -98,6 +98,46 @@ export function runStoreContract(name: string, options: StoreContractOptions): v
         expect(await store.get(r.tenantId, r.requestId)).toBeNull();
       }));
 
+    it("replaces a record only when resendCount matches", () =>
+      withStore(async (store) => {
+        const r = record({ resendCount: 2 });
+        await store.save(r, 60);
+        expect(await store.replace({ ...r, resendCount: 3, codeHash: "c".repeat(64) }, 60, 1)).toBe(false);
+        expect((await store.get(r.tenantId, r.requestId))?.resendCount).toBe(2);
+        expect(await store.replace({ ...r, resendCount: 3, codeHash: "c".repeat(64), attempts: 0 }, 60, 2)).toBe(true);
+        expect(await store.get(r.tenantId, r.requestId)).toMatchObject({ resendCount: 3, codeHash: "c".repeat(64) });
+      }));
+
+    it("never recreates a consumed or missing record on replace", () =>
+      withStore(async (store) => {
+        const r = record();
+        expect(await store.replace({ ...r, resendCount: 1 }, 60, 0)).toBe(false);
+        await store.save(r, 60);
+        await store.consume(r.tenantId, r.requestId);
+        expect(await store.replace({ ...r, resendCount: 1 }, 60, 0)).toBe(false);
+        expect(await store.get(r.tenantId, r.requestId)).toBeNull();
+      }));
+
+    it("lets exactly one concurrent replace win", () =>
+      withStore(async (store) => {
+        const r = record();
+        await store.save(r, 60);
+        const results = await Promise.all(
+          Array.from({ length: 10 }, (_, i) => store.replace({ ...r, resendCount: 1, codeHash: String(i).repeat(64) }, 60, 0)),
+        );
+        expect(results.filter(Boolean)).toHaveLength(1);
+        expect((await store.get(r.tenantId, r.requestId))?.resendCount).toBe(1);
+      }));
+
+    it("resets the TTL on replace", () =>
+      withStore(async (store) => {
+        const r = record();
+        await store.save(r, 1);
+        expect(await store.replace({ ...r, resendCount: 1 }, 60, 0)).toBe(true);
+        await sleep(1_100);
+        expect(await store.get(r.tenantId, r.requestId)).not.toBeNull();
+      }), 5_000);
+
     it("counts hits within a window and resets after it", () =>
       withStore(async (store) => {
         const key = `rl:t1:test:${Date.now()}-${++seq}`;

@@ -220,7 +220,11 @@ export function createOtpService(config: OtpKitConfig): OtpService {
 
       const code = generateCode(policy.length, policy.type);
       const next = buildRecord({ ...record, resendCount: record.resendCount + 1 }, code, policy);
-      await store.save(next, policy.ttlSec);
+      // Swap before sending: a consumed request or a concurrent resend makes this fail, so no SMS goes out.
+      if (!(await store.replace(next, policy.ttlSec, record.resendCount))) {
+        if (await store.get(tenantId, input.requestId)) throw new OtpError("RESEND_COOLDOWN", "resend already in progress", { retryAfterSec: policy.resendCooldownSec });
+        throw new OtpError("NOT_FOUND", "otp request not found");
+      }
       return result(next, policy, await deliver(next, to, code, policy, true));
     },
 

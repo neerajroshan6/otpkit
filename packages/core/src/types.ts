@@ -32,6 +32,12 @@ export interface OtpStore {
   incrementAttempts(tenantId: string, requestId: string): Promise<number | null>;
   /** Atomically deletes the record; returns true for exactly one caller. */
   consume(tenantId: string, requestId: string): Promise<boolean>;
+  /**
+   * Atomic compare-and-swap: replaces the record only if it still exists and
+   * its `resendCount` equals `expectedResendCount`; resets its TTL to `ttlSec`.
+   * Returns true for exactly one of several concurrent callers.
+   */
+  replace(record: OtpRecord, ttlSec: number, expectedResendCount: number): Promise<boolean>;
   /** Increments a fixed-window counter and returns the count in the current window. */
   hit(key: string, windowSec: number): Promise<number>;
 }

@@ -271,3 +271,36 @@ describe("delivery reports", () => {
     await expectOtpError(otp.handleDeliveryReport("capture", { headers: {}, body: {} }), "NOT_FOUND");
   });
 });
+
+describe("resend races", () => {
+  it("does not recreate a request that was verified meanwhile", async () => {
+    const { otp, sms, store } = setup({ policy: { resendCooldownSec: 0 } });
+    const { requestId } = await otp.send({ recipient: PHONE, channel: "sms", purpose: "login" });
+    // Simulates resend reading the record just before verify consumes it.
+    const realGet = store.get.bind(store);
+    let paused: (() => void) | undefined;
+    store.get = async (t, r) => {
+      const rec = await realGet(t, r);
+      if (!paused) await new Promise<void>((resolve) => (paused = resolve));
+      return rec;
+    };
+    const resending = otp.resend({ requestId, recipient: PHONE });
+    await new Promise((r) => setTimeout(r, 0));
+    store.get = realGet;
+    expect(await otp.verify({ requestId, code: sms.sent[0]!.code, purpose: "login" })).toEqual({ ok: true });
+    paused!();
+    await expectOtpError(resending, "NOT_FOUND");
+    expect(sms.sent).toHaveLength(1);
+    expect(await store.get("default", requestId)).toBeNull();
+  });
+
+  it("sends only one SMS for concurrent resends", async () => {
+    const { otp, sms } = setup({ policy: { resendCooldownSec: 0, maxResends: 10, perRecipient: { max: 100, windowSec: 60 } } });
+    const { requestId } = await otp.send({ recipient: PHONE, channel: "sms", purpose: "login" });
+    const results = await Promise.allSettled(Array.from({ length: 5 }, () => otp.resend({ requestId, recipient: PHONE })));
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const rejected = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
+    expect(rejected.every((r) => r.reason instanceof OtpError && r.reason.code === "RESEND_COOLDOWN")).toBe(true);
+    expect(sms.sent).toHaveLength(2);
+  });
+});
