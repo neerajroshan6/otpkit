@@ -57,7 +57,7 @@
         },
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"recipient\": \"9000000001\",\n  \"channel\": \"sms\",\n  \"purpose\": \"login\",\n  \"clientIp\": \"203.0.113.7\"\n}",
+          "raw": "{\n  \"recipient\": \"9000000001\",\n  \"channel\": \"sms\",\n  \"purpose\": \"login\",\n  \"clientIp\": \"203.0.113.7\",\n  \"reference\": \"TXN-4F2A\"\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -131,7 +131,7 @@
         "description": "Requires the original recipient. The previous code stops working.",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"requestId\": \"3f1c2a9e-7b4d-4c1e-9a55-2d6f0b8e1c11\",\n  \"recipient\": \"9000000001\",\n  \"clientIp\": \"203.0.113.7\"\n}",
+          "raw": "{\n  \"requestId\": \"3f1c2a9e-7b4d-4c1e-9a55-2d6f0b8e1c11\",\n  \"recipient\": \"9000000001\",\n  \"clientIp\": \"203.0.113.7\",\n  \"reference\": \"TXN-4F2A\"\n}",
           "options": {
             "raw": {
               "language": "json"
