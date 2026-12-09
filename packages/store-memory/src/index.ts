@@ -62,3 +62,5 @@ export function memoryStore(options: MemoryStoreOptions = {}): OtpStore {
     },
   };
 }
+
+export { memoryLogStore, type MemoryLogStore } from "./log.js";

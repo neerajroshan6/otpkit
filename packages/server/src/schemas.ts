@@ -113,3 +113,36 @@ export const healthSchema = {
   summary: "Liveness check",
   response: { 200: { type: "object", required: ["status"], properties: { status: { type: "string", examples: ["ok"] } } } },
 } as const;
+
+const viewStatus = { type: "string", enum: ["sent", "verified", "failed", "locked", "expired", "send_failed", "blocked"] } as const;
+
+// Admin routes stay out of the public OpenAPI spec.
+export const adminListSchema = {
+  hide: true,
+  querystring: {
+    type: "object",
+    additionalProperties: false,
+    properties: {
+      tenantId: { type: "string", minLength: 1, maxLength: 64 },
+      purpose: { type: "string", minLength: 1, maxLength: 64 },
+      status: viewStatus,
+      from: { type: "integer", minimum: 0 },
+      to: { type: "integer", minimum: 0 },
+      recipient: { type: "string", minLength: 3, maxLength: 254 },
+      reference: { type: "string", minLength: 1, maxLength: 64 },
+      page: { type: "integer", minimum: 1 },
+      pageSize: { type: "integer", minimum: 1, maximum: 100 },
+    },
+  },
+} as const;
+
+export const adminRevealSchema = {
+  hide: true,
+  params: { type: "object", required: ["id"], properties: { id: { type: "string", format: "uuid" } } },
+  body: {
+    type: "object",
+    additionalProperties: false,
+    required: ["reason"],
+    properties: { reason: { type: "string", minLength: 10, maxLength: 500 } },
+  },
+} as const;

@@ -1,3 +1,5 @@
+import type { RequestLogConfig } from "./request-log.js";
+
 /** Delivery channel for a one-time code. */
 export type Channel = "sms" | "email" | "whatsapp" | "voice" | (string & {});
 
@@ -182,6 +184,8 @@ export interface OtpKitConfig {
   logger?: Logger;
   /** Event listeners. A throwing listener is logged and never breaks the OTP flow. */
   onEvent?: OtpEventListener | OtpEventListener[];
+  /** Durable request history for dashboards and audits; off when unset. */
+  requestLog?: RequestLogConfig;
   /** Clock override for tests. */
   now?: () => number;
 }
