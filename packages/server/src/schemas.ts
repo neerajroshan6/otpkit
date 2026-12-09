@@ -11,6 +11,15 @@ const clientIp = {
   examples: ["203.0.113.7"],
 } as const;
 
+const reference = {
+  type: "string",
+  minLength: 1,
+  maxLength: 30,
+  pattern: "^[^\\r\\n]+$",
+  description: "Fills {{reference}} in the message, e.g. a transaction number. Sent in the SMS body, so never personal data.",
+  examples: ["TXN-4F2A"],
+} as const;
+
 const error = {
   type: "object",
   required: ["error", "message"],
@@ -43,7 +52,7 @@ export const sendSchema = {
     type: "object",
     additionalProperties: false,
     required: ["recipient", "channel", "purpose"],
-    properties: { recipient, channel, purpose, clientIp },
+    properties: { recipient, channel, purpose, clientIp, reference },
   },
   response: { 201: sendResult, ...errors },
 } as const;
@@ -82,7 +91,7 @@ export const resendSchema = {
     type: "object",
     additionalProperties: false,
     required: ["requestId", "recipient"],
-    properties: { requestId, recipient, clientIp },
+    properties: { requestId, recipient, clientIp, reference },
   },
   response: { 200: sendResult, ...errors },
 } as const;

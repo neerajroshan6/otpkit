@@ -100,6 +100,16 @@ describe("send / verify / resend", () => {
     expect(bad.statusCode).toBe(400);
   });
 
+  it("passes reference into the message and validates it", async () => {
+    await start({
+      otp: { store: memoryStore(), providers: { sms: { name: "capture", async send(m) { sent.push(m); } } }, secret: SECRET, policy: { templates: { default: "Code {{code}} ref {{reference}}" } } },
+    });
+    expect((await send(KEY_A, { reference: "TXN-4F2A" })).statusCode).toBe(201);
+    expect(sent[0]!.body).toBe(`Code ${sent[0]!.code} ref TXN-4F2A`);
+    expect((await send(KEY_A, { recipient: "9000000005", reference: "x".repeat(31) })).statusCode).toBe(400);
+    expect((await send(KEY_A, { recipient: "9000000006", reference: "a\nb" })).statusCode).toBe(400);
+  });
+
   it("returns 400 for an unconfigured channel", async () => {
     await start();
     const res = await send(KEY_A, { channel: "email", recipient: "user@example.com" });

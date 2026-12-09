@@ -115,12 +115,21 @@ export interface Logger {
 export interface TemplateContext {
   code: string;
   purpose: string;
+  /** `policy.purposeLabels[purpose]`, or the purpose itself. */
+  purposeLabel: string;
   channel: Channel;
   ttlMin: number;
   tenantId: string;
+  /** `policy.brand`, or an empty string. */
+  brand: string;
+  /** The caller's `reference`, or an empty string. */
+  reference: string;
 }
 
-/** A string with `{{code}}`, `{{ttlMin}}`, `{{purpose}}` placeholders, or a function. */
+/**
+ * A string with `{{code}}`, `{{ttlMin}}`, `{{purpose}}`, `{{purposeLabel}}`,
+ * `{{brand}}` and `{{reference}}` placeholders, or a function.
+ */
 export type Template = string | ((ctx: TemplateContext) => string);
 
 export interface RateLimit {
@@ -141,6 +150,24 @@ export interface OtpPolicy {
   perIp: RateLimit;
   /** Templates keyed by purpose; `default` applies when no key matches. */
   templates: Record<string, Template>;
+  /** Sender name for `{{brand}}`; it should match the registered SMS header. */
+  brand?: string;
+  /** Text for `{{purposeLabel}}` keyed by purpose, e.g. `{ login: "account login" }`. */
+  purposeLabels?: Record<string, string>;
+  /** Checks each template against the TRAI draft OTP SMS format; off when unset. */
+  trai?: TraiPolicy;
+}
+
+/**
+ * `service` OTPs (e.g. login) need brand, purpose, validity and a do-not-share
+ * advisory; `transaction` OTPs also need a reference such as an order number.
+ */
+export type TraiOtpKind = "service" | "transaction";
+
+export interface TraiPolicy {
+  /** `warn` logs each problem once; `strict` refuses to send. */
+  mode: "warn" | "strict";
+  kind: TraiOtpKind;
 }
 
 export interface OtpKitConfig {
@@ -165,6 +192,11 @@ export interface SendInput {
   purpose: string;
   tenantId?: string;
   ip?: string;
+  /**
+   * Fills `{{reference}}`, e.g. a transaction or order number; at most 30
+   * characters. It is sent in the message body, so never pass personal data.
+   */
+  reference?: string;
 }
 
 export interface SendResult {
@@ -191,4 +223,6 @@ export interface ResendInput {
   recipient: string;
   tenantId?: string;
   ip?: string;
+  /** Same as `SendInput.reference`; it is not stored, so pass it again. */
+  reference?: string;
 }
