@@ -220,9 +220,56 @@ Values above are the defaults. Every method takes an optional `tenantId` (defaul
 
 ### Errors
 
-`send` and `resend` throw `OtpError` with a `code`: `INVALID_INPUT`, `CHANNEL_NOT_CONFIGURED`, `RATE_LIMITED`, `RESEND_COOLDOWN`, `RESEND_LIMIT`, `NOT_FOUND`, `PROVIDER_FAILED`. `RATE_LIMITED` and `RESEND_COOLDOWN` include `retryAfterSec`. `verify` never throws for a wrong code; it returns `{ ok: false, reason }`.
+`send` and `resend` throw `OtpError` with a `code`: `INVALID_CONFIG` (including a template that fails `trai` strict mode), `INVALID_INPUT`, `CHANNEL_NOT_CONFIGURED`, `RATE_LIMITED`, `RESEND_COOLDOWN`, `RESEND_LIMIT`, `NOT_FOUND`, `PROVIDER_FAILED`. `RATE_LIMITED` and `RESEND_COOLDOWN` include `retryAfterSec`. `verify` never throws for a wrong code; it returns `{ ok: false, reason }`.
 
 Show end users one generic message for every verify failure, so responses do not reveal which requests exist.
+
+### India: TRAI OTP SMS format (draft)
+
+A TRAI draft direction (September 2026, Annexure A, circulated via BSE Clearing notice 20260925-2) lists what every OTP SMS must carry: the brand, the specific purpose ("OTP verification" is too generic), the validity, and a do-not-share advisory. A transaction OTP must also carry details such as a reference number. Promotional content is not allowed. The draft is not in force and sets no start date; once it starts, existing templates get 60 days.
+
+```ts
+import { TRAI_TEMPLATES, checkTraiTemplate } from "@otpkitjs/core";
+
+policy: {
+  brand: "ExampleCo",                                   // {{brand}}; match your SMS header
+  purposeLabels: { payment: "payment confirmation" },   // {{purposeLabel}}; defaults to the purpose
+  templates: { default: TRAI_TEMPLATES.transaction },
+  trai: { mode: "strict", kind: "transaction" },        // or mode "warn", kind "service"
+}
+
+await otp.send({ recipient, channel: "sms", purpose: "payment", reference: "TXN-4F2A" });
+// ExampleCo: Your payment confirmation OTP is 482913. Ref: TXN-4F2A. This OTP is valid for 5 minutes. Do not share this OTP with anyone.
+```
+
+- `trai` is off when unset. `warn` logs each problem once per tenant and purpose; `strict` throws `INVALID_CONFIG` for a failing template and `INVALID_INPUT` for a transaction OTP without `reference`, before anything is stored or sent.
+- The check renders the template (string or function) with sample values, so literal brand and purpose text pass too.
+- `reference` is 1 to 30 characters on one line, the usual DLT variable limit. It goes into the SMS body: never pass personal data. Resend does not store it; pass it again.
+- `checkTraiTemplate({ template, kind, purpose, purposeLabel, brand, ttlMin })` returns the list of problems, for a CI or startup check.
+- Register the rendered text as a DLT template tagged OTP; operators would reject non-compliant OTP templates under the draft.
+
+## Encrypting personal data
+
+otpkit stores codes and recipients as HMACs only. When your app must keep a phone number or email it can read back later, `createFieldCipher` encrypts it with AES-256-GCM and gives an HMAC blind index for lookups:
+
+```ts
+import { createFieldCipher } from "@otpkitjs/core";
+
+const pii = createFieldCipher({
+  keys: { v1: process.env.PII_KEY_V1! },   // 32 bytes, base64: openssl rand -base64 32
+  currentKeyId: "v1",
+  indexSecret: process.env.PII_INDEX_SECRET!, // at least 32 bytes, separate from the keys
+});
+
+const mobileEnc = pii.encrypt(mobile, "leads.mobile");    // ofc1.v1.<iv>.<tag>.<ciphertext>
+const mobileHmac = pii.blindIndex(mobile, "mobile");      // store and query this column
+pii.decrypt(mobileEnc, "leads.mobile");                   // only where the plain value is needed
+```
+
+- `context` is bound as associated data: a value copied to another column fails to decrypt.
+- Rotation: add the new key, switch `currentKeyId`, keep the old key, and re-encrypt rows where `needsReencrypt(token)` is true.
+- The blind index is deterministic by design, so it reveals which rows share a value. Its secret cannot rotate without recomputing every index.
+- Load keys from a secrets manager; otpkit never logs them.
 
 ## Writing a provider
 

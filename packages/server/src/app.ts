@@ -42,9 +42,9 @@ declare module "fastify" {
   }
 }
 
-type SendBody = { recipient: string; channel: string; purpose: string; clientIp?: string };
+type SendBody = { recipient: string; channel: string; purpose: string; clientIp?: string; reference?: string };
 type VerifyBody = { requestId: string; code: string; purpose: string };
-type ResendBody = { requestId: string; recipient: string; clientIp?: string };
+type ResendBody = { requestId: string; recipient: string; clientIp?: string; reference?: string };
 
 export async function buildServer(options: ServerOptions): Promise<FastifyInstance> {
   if (options.apiKeys.length === 0) throw new Error("at least one API key is required");
@@ -110,8 +110,8 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
   app.get("/health", { schema: healthSchema }, async () => ({ status: "ok" }));
 
   app.post<{ Body: SendBody }>("/v1/otp/send", { schema: sendSchema, onRequest: requireApiKey }, async (req, reply) => {
-    const { recipient, channel, purpose, clientIp } = req.body;
-    const res = await otp.send({ recipient, channel, purpose, tenantId: req.tenantId, ...(clientIp ? { ip: clientIp } : {}) });
+    const { recipient, channel, purpose, clientIp, reference } = req.body;
+    const res = await otp.send({ recipient, channel, purpose, tenantId: req.tenantId, ...(clientIp ? { ip: clientIp } : {}), ...(reference ? { reference } : {}) });
     return reply.code(201).send(res);
   });
 
@@ -121,8 +121,8 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
   });
 
   app.post<{ Body: ResendBody }>("/v1/otp/resend", { schema: resendSchema, onRequest: requireApiKey }, async (req) => {
-    const { requestId, recipient, clientIp } = req.body;
-    return otp.resend({ requestId, recipient, tenantId: req.tenantId, ...(clientIp ? { ip: clientIp } : {}) });
+    const { requestId, recipient, clientIp, reference } = req.body;
+    return otp.resend({ requestId, recipient, tenantId: req.tenantId, ...(clientIp ? { ip: clientIp } : {}), ...(reference ? { reference } : {}) });
   });
 
   app.post<{ Params: { provider: string } }>("/v1/webhooks/delivery/:provider", { schema: deliverySchema }, async (req, reply) => {

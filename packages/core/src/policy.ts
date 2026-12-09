@@ -14,12 +14,13 @@ export const DEFAULT_POLICY: OtpPolicy = {
 };
 
 export function mergePolicy(...layers: Array<Partial<OtpPolicy> | undefined>): OtpPolicy {
-  const merged = { ...DEFAULT_POLICY, templates: { ...DEFAULT_POLICY.templates } };
+  const merged: OtpPolicy = { ...DEFAULT_POLICY, templates: { ...DEFAULT_POLICY.templates } };
   for (const layer of layers) {
     if (!layer) continue;
-    const { templates, ...rest } = layer;
+    const { templates, purposeLabels, ...rest } = layer;
     Object.assign(merged, rest);
     if (templates) Object.assign(merged.templates, templates);
+    if (purposeLabels) merged.purposeLabels = { ...merged.purposeLabels, ...purposeLabels };
   }
   validatePolicy(merged);
   return merged;
@@ -43,11 +44,24 @@ function validatePolicy(p: OtpPolicy): void {
     throw new OtpError("INVALID_CONFIG", "policy.resendCooldownSec must be a non-negative integer");
   if (!Number.isInteger(p.maxResends) || p.maxResends < 0)
     throw new OtpError("INVALID_CONFIG", "policy.maxResends must be a non-negative integer");
+  if (p.trai !== undefined) {
+    if (p.trai.mode !== "warn" && p.trai.mode !== "strict") throw new OtpError("INVALID_CONFIG", 'policy.trai.mode must be "warn" or "strict"');
+    if (p.trai.kind !== "service" && p.trai.kind !== "transaction")
+      throw new OtpError("INVALID_CONFIG", 'policy.trai.kind must be "service" or "transaction"');
+  }
+}
+
+export function templateFor(templates: Record<string, Template>, purpose: string): Template {
+  const template = templates[purpose] ?? templates["default"];
+  if (template === undefined) throw new OtpError("INVALID_CONFIG", `no template for purpose "${purpose}"`);
+  return template;
 }
 
 export function renderTemplate(templates: Record<string, Template>, ctx: TemplateContext): string {
-  const template = templates[ctx.purpose] ?? templates["default"];
-  if (template === undefined) throw new OtpError("INVALID_CONFIG", `no template for purpose "${ctx.purpose}"`);
+  return render(templateFor(templates, ctx.purpose), ctx);
+}
+
+export function render(template: Template, ctx: TemplateContext): string {
   if (typeof template === "function") return template(ctx);
   return template.replace(/\{\{\s*(\w+)\s*\}\}/g, (match, key: string) => {
     const value = (ctx as unknown as Record<string, unknown>)[key];

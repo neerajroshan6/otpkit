@@ -1,6 +1,7 @@
 import { generateCode, generateRequestId, hmac, maskRecipient, safeEqualHex } from "./crypto.js";
 import { OtpError } from "./errors.js";
-import { mergePolicy, renderTemplate } from "./policy.js";
+import { mergePolicy, render, templateFor } from "./policy.js";
+import { MAX_REFERENCE_LENGTH, checkTraiTemplate } from "./trai.js";
 import type {
   Channel,
   DeliveryReport,
@@ -69,6 +70,40 @@ export function createOtpService(config: OtpKitConfig): OtpService {
     return list;
   }
 
+  // Keys of TRAI problems already logged in warn mode, so each logs once.
+  const traiWarned = new Set<string>();
+
+  function checkReference(reference: string | undefined): void {
+    if (reference === undefined) return;
+    if (typeof reference !== "string" || !reference.trim() || reference.length > MAX_REFERENCE_LENGTH || /[\r\n]/.test(reference))
+      throw new OtpError("INVALID_INPUT", `reference must be 1 to ${MAX_REFERENCE_LENGTH} characters on one line`);
+  }
+
+  function enforceTrai(tenantId: string, purpose: string, policy: OtpPolicy, reference: string | undefined): void {
+    if (!policy.trai) return;
+    const template = templateFor(policy.templates, purpose);
+    const issues = checkTraiTemplate({
+      template,
+      kind: policy.trai.kind,
+      purpose,
+      ttlMin: Math.ceil(policy.ttlSec / 60),
+      ...(policy.brand === undefined ? {} : { brand: policy.brand }),
+      ...(policy.purposeLabels?.[purpose] === undefined ? {} : { purposeLabel: policy.purposeLabels[purpose] }),
+    });
+    const missingReference = policy.trai.kind === "transaction" && reference === undefined;
+    if (policy.trai.mode === "strict") {
+      if (issues.length) throw new OtpError("INVALID_CONFIG", `template for "${purpose}" fails the TRAI OTP format: ${issues.join("; ")}`);
+      if (missingReference) throw new OtpError("INVALID_INPUT", "reference is required for a transaction OTP");
+      return;
+    }
+    const all = missingReference ? [...issues, "reference is missing for a transaction OTP"] : issues;
+    if (!all.length) return;
+    const key = `${tenantId}:${purpose}:${all.join("|")}`;
+    if (traiWarned.has(key)) return;
+    traiWarned.add(key);
+    logger?.warn("otp template fails the TRAI OTP format", { tenantId, purpose, issues: all });
+  }
+
   function normalizeRecipient(recipient: string): string {
     const trimmed = recipient.trim();
     return trimmed.includes("@") ? trimmed.toLowerCase() : trimmed;
@@ -89,13 +124,23 @@ export function createOtpService(config: OtpKitConfig): OtpService {
     }
   }
 
-  async function deliver(record: OtpRecord, to: string, code: string, policy: OtpPolicy, resend: boolean): Promise<string | undefined> {
-    const body = renderTemplate(policy.templates, {
+  async function deliver(
+    record: OtpRecord,
+    to: string,
+    code: string,
+    policy: OtpPolicy,
+    resend: boolean,
+    reference: string | undefined,
+  ): Promise<string | undefined> {
+    const body = render(templateFor(policy.templates, record.purpose), {
       code,
       purpose: record.purpose,
+      purposeLabel: policy.purposeLabels?.[record.purpose] ?? record.purpose,
       channel: record.channel,
       ttlMin: Math.ceil(policy.ttlSec / 60),
       tenantId: record.tenantId,
+      brand: policy.brand ?? "",
+      reference: reference ?? "",
     });
     const ids = { tenantId: record.tenantId, requestId: record.requestId, channel: record.channel, purpose: record.purpose };
     const meta = { ...ids, to: maskRecipient(to) };
@@ -171,9 +216,11 @@ export function createOtpService(config: OtpKitConfig): OtpService {
     async send(input) {
       if (!input.recipient?.trim() || !input.purpose || !input.channel)
         throw new OtpError("INVALID_INPUT", "recipient, channel and purpose are required");
+      checkReference(input.reference);
       const tenantId = input.tenantId ?? DEFAULT_TENANT;
       const policy = await policyFor(tenantId);
       providersFor(input.channel);
+      enforceTrai(tenantId, input.purpose, policy, input.reference);
 
       const to = normalizeRecipient(input.recipient);
       const recipientHash = hmac(secret, "rcpt", tenantId, to);
@@ -187,7 +234,7 @@ export function createOtpService(config: OtpKitConfig): OtpService {
       );
       await store.save(record, policy.ttlSec);
       try {
-        return result(record, policy, await deliver(record, to, code, policy, false));
+        return result(record, policy, await deliver(record, to, code, policy, false, input.reference));
       } catch (err) {
         await store.consume(tenantId, record.requestId);
         throw err;
@@ -204,6 +251,7 @@ export function createOtpService(config: OtpKitConfig): OtpService {
     },
 
     async resend(input) {
+      checkReference(input.reference);
       const tenantId = input.tenantId ?? DEFAULT_TENANT;
       const record = await store.get(tenantId, input.requestId);
       const to = normalizeRecipient(input.recipient ?? "");
@@ -212,6 +260,7 @@ export function createOtpService(config: OtpKitConfig): OtpService {
         throw new OtpError("NOT_FOUND", "otp request not found");
 
       const policy = await policyFor(tenantId);
+      enforceTrai(tenantId, record.purpose, policy, input.reference);
       const readyAt = record.lastSentAt + policy.resendCooldownSec * 1000;
       if (now() < readyAt)
         throw new OtpError("RESEND_COOLDOWN", "resend not allowed yet", { retryAfterSec: Math.ceil((readyAt - now()) / 1000) });
@@ -225,7 +274,7 @@ export function createOtpService(config: OtpKitConfig): OtpService {
         if (await store.get(tenantId, input.requestId)) throw new OtpError("RESEND_COOLDOWN", "resend already in progress", { retryAfterSec: policy.resendCooldownSec });
         throw new OtpError("NOT_FOUND", "otp request not found");
       }
-      return result(next, policy, await deliver(next, to, code, policy, true));
+      return result(next, policy, await deliver(next, to, code, policy, true, input.reference));
     },
 
     async handleDeliveryReport(providerName, input, tenantId = DEFAULT_TENANT) {
