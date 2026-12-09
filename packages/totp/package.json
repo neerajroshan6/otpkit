@@ -1,6 +1,6 @@
 {
   "name": "@otpkitjs/totp",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "RFC 6238 TOTP (authenticator apps) with replay protection for otpkit",
   "license": "MIT",
   "author": "Neeraj Roshan",
@@ -56,7 +56,7 @@
     "@otpkitjs/core": ">=0.1.0 <1.0.0"
   },
   "devDependencies": {
-    "@otpkitjs/core": "0.1.1",
-    "@otpkitjs/store-memory": "0.1.1"
+    "@otpkitjs/core": "0.2.0",
+    "@otpkitjs/store-memory": "0.2.0"
   }
 }

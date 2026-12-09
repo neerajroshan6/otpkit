@@ -151,6 +151,8 @@ The config file is plain JavaScript, so it can use any store or provider. Secret
 | `GET /health` | none | Liveness |
 | `GET /metrics` | optional token | Prometheus |
 | `GET /openapi.json` | none | OpenAPI 3 spec |
+| `GET /admin` | admin key (entered in the page) | Request log dashboard, when `adminKeys` is set |
+| `GET /admin/api/requests`, `POST /admin/api/requests/:id/reveal` | admin key | Dashboard data; not in the OpenAPI spec |
 
 - Each API key is bound to one tenant. Callers cannot pick another tenant.
 - Your backend calls this server, so pass the end user's IP as `clientIp` for per-IP rate limits.
@@ -220,9 +222,105 @@ Values above are the defaults. Every method takes an optional `tenantId` (defaul
 
 ### Errors
 
-`send` and `resend` throw `OtpError` with a `code`: `INVALID_INPUT`, `CHANNEL_NOT_CONFIGURED`, `RATE_LIMITED`, `RESEND_COOLDOWN`, `RESEND_LIMIT`, `NOT_FOUND`, `PROVIDER_FAILED`. `RATE_LIMITED` and `RESEND_COOLDOWN` include `retryAfterSec`. `verify` never throws for a wrong code; it returns `{ ok: false, reason }`.
+`send` and `resend` throw `OtpError` with a `code`: `INVALID_CONFIG` (including a template that fails `trai` strict mode), `INVALID_INPUT`, `CHANNEL_NOT_CONFIGURED`, `RATE_LIMITED`, `RESEND_COOLDOWN`, `RESEND_LIMIT`, `NOT_FOUND`, `PROVIDER_FAILED`. `RATE_LIMITED` and `RESEND_COOLDOWN` include `retryAfterSec`. `verify` never throws for a wrong code; it returns `{ ok: false, reason }`.
 
 Show end users one generic message for every verify failure, so responses do not reveal which requests exist.
+
+### India: TRAI OTP SMS format (draft)
+
+A TRAI draft direction (September 2026, Annexure A, circulated via BSE Clearing notice 20260925-2) lists what every OTP SMS must carry: the brand, the specific purpose ("OTP verification" is too generic), the validity, and a do-not-share advisory. A transaction OTP must also carry details such as a reference number. Promotional content is not allowed. The draft is not in force and sets no start date; once it starts, existing templates get 60 days.
+
+```ts
+import { TRAI_TEMPLATES, checkTraiTemplate } from "@otpkitjs/core";
+
+policy: {
+  brand: "ExampleCo",                                   // {{brand}}; match your SMS header
+  purposeLabels: { payment: "payment confirmation" },   // {{purposeLabel}}; defaults to the purpose
+  templates: { default: TRAI_TEMPLATES.transaction },
+  trai: { mode: "strict", kind: "transaction" },        // or mode "warn", kind "service"
+}
+
+await otp.send({ recipient, channel: "sms", purpose: "payment", reference: "TXN-4F2A" });
+// ExampleCo: Your payment confirmation OTP is 482913. Ref: TXN-4F2A. This OTP is valid for 5 minutes. Do not share this OTP with anyone.
+```
+
+- `trai` is off when unset. `warn` logs each problem once per tenant and purpose; `strict` throws `INVALID_CONFIG` for a failing template and `INVALID_INPUT` for a transaction OTP without `reference`, before anything is stored or sent.
+- The check renders the template (string or function) with sample values, so literal brand and purpose text pass too.
+- `reference` is 1 to 30 characters on one line, the usual DLT variable limit. It goes into the SMS body: never pass personal data. Resend does not store it; pass it again.
+- `checkTraiTemplate({ template, kind, purpose, purposeLabel, brand, ttlMin })` returns the list of problems, for a CI or startup check.
+- Register the rendered text as a DLT template tagged OTP; operators would reject non-compliant OTP templates under the draft.
+
+## Encrypting personal data
+
+otpkit stores codes and recipients as HMACs only. When your app must keep a phone number or email it can read back later, `createFieldCipher` encrypts it with AES-256-GCM and gives an HMAC blind index for lookups:
+
+```ts
+import { createFieldCipher } from "@otpkitjs/core";
+
+const pii = createFieldCipher({
+  keys: { v1: process.env.PII_KEY_V1! },   // 32 bytes, base64: openssl rand -base64 32
+  currentKeyId: "v1",
+  indexSecret: process.env.PII_INDEX_SECRET!, // at least 32 bytes, separate from the keys
+});
+
+const mobileEnc = pii.encrypt(mobile, "leads.mobile");    // ofc1.v1.<iv>.<tag>.<ciphertext>
+const mobileHmac = pii.blindIndex(mobile, "mobile");      // store and query this column
+pii.decrypt(mobileEnc, "leads.mobile");                   // only where the plain value is needed
+```
+
+- `context` is bound as associated data: a value copied to another column fails to decrypt.
+- Rotation: add the new key, switch `currentKeyId`, keep the old key, and re-encrypt rows where `needsReencrypt(token)` is true.
+- The blind index is deterministic by design, so it reveals which rows share a value. Its secret cannot rotate without recomputing every index.
+- Load keys from a secrets manager; otpkit never logs them.
+
+## Request log and admin dashboard
+
+The OTP store deletes a request once it is verified or expires. To keep a history for support and audits, add a request log:
+
+```ts
+import { memoryLogStore } from "@otpkitjs/store-memory";          // tests and local runs
+import { sequelizeLogStore } from "@otpkitjs/store-sequelize";    // production
+
+createOtpService({
+  // ...store, providers, secret
+  requestLog: {
+    store: sequelizeLogStore(sequelize),
+    cipher: pii,          // optional createFieldCipher(); enables exact recipient search and reveal
+    allowReveal: true,    // optional, default false; needs cipher
+    retentionDays: 90,    // default 90
+  },
+});
+
+const page = await otp.listRequests({ tenantId: "acme", status: "locked", from: Date.now() - 86_400_000 });
+// { entries: [{ id, requestId, recipientMasked: "******0001", status, sends, wrongAttempts, canReveal, ... }], total, summary, page, pageSize, from, to }
+const recipient = await otp.revealRecipient({ id, reason: "Member reports no SMS received", revealedBy: "support:42" });
+const deleted = await otp.purgeRequestLog(); // entries older than retentionDays
+```
+
+- One entry per request: `sent`, `verified`, `failed`, `locked`, `send_failed`, `blocked` (rate limited, at most one entry per recipient and purpose per window). Lists also show `expired` for unverified entries past their expiry.
+- Entries hold the masked recipient, its blind index and its ciphertext (with `cipher`), never the plain recipient and never the code. Without `cipher`, recipient search matches the mask only.
+- `revealRecipient` needs a reason of 10 to 500 characters and writes an audit row (who, why, when) to the log store before it returns the value. Pass `tenantId` to restrict a reveal to one tenant.
+- Log writes never fail an OTP flow: a log store error is logged and the send or verify carries on.
+- The log store is separate from the OTP store, so a Redis OTP store can log to Sequelize. Create the tables in a migration with `createOtpkitLogTables(queryInterface)` (`otpkit_request_logs`, `otpkit_reveal_audits`). There is no Redis log store yet.
+- Call `purgeRequestLog()` on a schedule. Under India's DPDP Act 2023, keep the retention no longer than your stated purpose needs.
+
+### Dashboard in `@otpkitjs/server`
+
+```js
+export default defineConfig({
+  otp: { /* ... */ requestLog: { store, cipher, allowReveal: true } },
+  apiKeys: [{ id: "app", keyHash: required("OTPKIT_API_KEY_HASH"), tenantId: "acme" }],
+  adminKeys: [{ id: "ops", keyHash: required("OTPKIT_ADMIN_KEY_HASH") }], // add tenantId to pin a key to one tenant
+  requestLogPurgeMinutes: 60, // default 60
+});
+```
+
+Open `/admin`, paste an admin key (from `npx otpkit-server gen-key`), and filter by tenant, purpose, status, date range, recipient or reference. Rows expand to show request details; Reveal asks for a reason and hides the number again after 60 seconds.
+
+- Admin keys must differ from API keys, and API keys do not open the dashboard. `adminKeys` needs `otp.requestLog`.
+- The key stays in the tab's memory only. The page loads no third-party code and is served with a strict Content-Security-Policy, `frame-ancestors 'none'` and `Cache-Control: no-store`.
+- A reveal is audited as `admin-key:<id>`. Give each person their own admin key so the audit names them.
+- Keep `/admin` on an internal network or behind your VPN or SSO proxy; do not expose it to the internet.
 
 ## Writing a provider
 
