@@ -2,6 +2,8 @@ import { generateCode, generateRequestId, hmac, maskRecipient, safeEqualHex } fr
 import { OtpError } from "./errors.js";
 import { mergePolicy, render, templateFor } from "./policy.js";
 import { MAX_REFERENCE_LENGTH, checkTraiTemplate } from "./trai.js";
+import { createLogRecorder } from "./log-recorder.js";
+import type { OtpLogPage, OtpLogQuery, RevealInput } from "./request-log.js";
 import type {
   Channel,
   DeliveryReport,
@@ -34,6 +36,15 @@ export interface OtpService {
    * provider and passes through the provider's signature errors.
    */
   handleDeliveryReport(providerName: string, input: DeliveryReportInput, tenantId?: string): Promise<DeliveryReport[]>;
+  /** Pages through the request log with per-status counts; needs `requestLog`. */
+  listRequests(query?: OtpLogQuery): Promise<OtpLogPage>;
+  /**
+   * Decrypts one entry's recipient after writing an audit entry; needs
+   * `requestLog.cipher` and `requestLog.allowReveal`.
+   */
+  revealRecipient(input: RevealInput): Promise<string>;
+  /** Deletes log entries older than `requestLog.retentionDays`; run it on a schedule. */
+  purgeRequestLog(): Promise<number>;
 }
 
 export function createOtpService(config: OtpKitConfig): OtpService {
@@ -46,6 +57,7 @@ export function createOtpService(config: OtpKitConfig): OtpService {
   const listeners = config.onEvent === undefined ? [] : Array.isArray(config.onEvent) ? config.onEvent : [config.onEvent];
   // Fails fast on a bad global policy instead of on the first request.
   mergePolicy(config.policy);
+  const log = createLogRecorder(config.requestLog, now, logger);
 
   function emit(event: EventInput): void {
     const full = { ...event, at: now() } as OtpEvent;
@@ -224,7 +236,16 @@ export function createOtpService(config: OtpKitConfig): OtpService {
 
       const to = normalizeRecipient(input.recipient);
       const recipientHash = hmac(secret, "rcpt", tenantId, to);
-      await enforceRateLimits(tenantId, input.purpose, recipientHash, input.ip, policy);
+      try {
+        await enforceRateLimits(tenantId, input.purpose, recipientHash, input.ip, policy);
+      } catch (err) {
+        // One blocked entry per recipient per window, so a flood of refused sends cannot flood the log.
+        if (err instanceof OtpError && config.requestLog) {
+          const first = (await store.hit(`lg:${tenantId}:blocked:${input.purpose}:${recipientHash}`, policy.perRecipient.windowSec)) === 1;
+          if (first) await log.blocked(tenantId, input.purpose, input.channel, to, input.reference, err.code.toLowerCase());
+        }
+        throw err;
+      }
 
       const code = generateCode(policy.length, policy.type);
       const record = buildRecord(
@@ -233,12 +254,16 @@ export function createOtpService(config: OtpKitConfig): OtpService {
         policy,
       );
       await store.save(record, policy.ttlSec);
+      let messageId: string | undefined;
       try {
-        return result(record, policy, await deliver(record, to, code, policy, false, input.reference));
+        messageId = await deliver(record, to, code, policy, false, input.reference);
       } catch (err) {
         await store.consume(tenantId, record.requestId);
+        await log.sendFailed(record, to, input.reference);
         throw err;
       }
+      await log.sent(record, to, input.reference);
+      return result(record, policy, messageId);
     },
 
     async verify(input) {
@@ -247,6 +272,7 @@ export function createOtpService(config: OtpKitConfig): OtpService {
       const ids = { tenantId, requestId: input.requestId, ...(record ? { channel: record.channel, purpose: record.purpose } : {}) };
       if (res.ok && record) emit({ type: "verified", ...ids, channel: record.channel, purpose: record.purpose });
       else if (!res.ok) emit({ type: "verify_failed", ...ids, reason: res.reason });
+      await log.verified(tenantId, input.requestId, res);
       return res;
     },
 
@@ -261,11 +287,16 @@ export function createOtpService(config: OtpKitConfig): OtpService {
 
       const policy = await policyFor(tenantId);
       enforceTrai(tenantId, record.purpose, policy, input.reference);
-      const readyAt = record.lastSentAt + policy.resendCooldownSec * 1000;
-      if (now() < readyAt)
-        throw new OtpError("RESEND_COOLDOWN", "resend not allowed yet", { retryAfterSec: Math.ceil((readyAt - now()) / 1000) });
-      if (record.resendCount >= policy.maxResends) throw new OtpError("RESEND_LIMIT", "resend limit reached");
-      await enforceRateLimits(tenantId, record.purpose, record.recipientHash, input.ip, policy);
+      try {
+        const readyAt = record.lastSentAt + policy.resendCooldownSec * 1000;
+        if (now() < readyAt)
+          throw new OtpError("RESEND_COOLDOWN", "resend not allowed yet", { retryAfterSec: Math.ceil((readyAt - now()) / 1000) });
+        if (record.resendCount >= policy.maxResends) throw new OtpError("RESEND_LIMIT", "resend limit reached");
+        await enforceRateLimits(tenantId, record.purpose, record.recipientHash, input.ip, policy);
+      } catch (err) {
+        if (err instanceof OtpError) await log.resendRefused(record, err.code.toLowerCase());
+        throw err;
+      }
 
       const code = generateCode(policy.length, policy.type);
       const next = buildRecord({ ...record, resendCount: record.resendCount + 1 }, code, policy);
@@ -274,7 +305,15 @@ export function createOtpService(config: OtpKitConfig): OtpService {
         if (await store.get(tenantId, input.requestId)) throw new OtpError("RESEND_COOLDOWN", "resend already in progress", { retryAfterSec: policy.resendCooldownSec });
         throw new OtpError("NOT_FOUND", "otp request not found");
       }
-      return result(next, policy, await deliver(next, to, code, policy, true, input.reference));
+      let messageId: string | undefined;
+      try {
+        messageId = await deliver(next, to, code, policy, true, input.reference);
+      } catch (err) {
+        await log.resendFailed(next);
+        throw err;
+      }
+      await log.resent(next, to, input.reference);
+      return result(next, policy, messageId);
     },
 
     async handleDeliveryReport(providerName, input, tenantId = DEFAULT_TENANT) {
@@ -288,5 +327,9 @@ export function createOtpService(config: OtpKitConfig): OtpService {
       }
       return reports;
     },
+
+    listRequests: (query = {}) => log.list(query),
+    revealRecipient: (input) => log.reveal(input),
+    purgeRequestLog: () => log.purge(),
   };
 }

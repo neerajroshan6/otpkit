@@ -4,6 +4,7 @@ import { OtpError, type OtpErrorCode, type OtpService } from "@otpkitjs/core";
 import type { Registry } from "prom-client";
 import { bearerToken, findApiKey, hashApiKey, type ApiKey } from "./auth.js";
 import { deliverySchema, healthSchema, resendSchema, sendSchema, verifySchema } from "./schemas.js";
+import { registerAdmin } from "./admin.js";
 // Bundled at build time, so the spec always reports the published version.
 import { version } from "../package.json";
 
@@ -22,6 +23,8 @@ export interface ServerOptions {
   logger?: boolean;
   /** Body size limit in bytes. Default 16 KiB. */
   bodyLimit?: number;
+  /** Enables the /admin dashboard and its API; off when empty. Separate from apiKeys. */
+  adminKeys?: readonly ApiKey[];
 }
 
 const STATUS: Record<OtpErrorCode, number> = {
@@ -140,6 +143,12 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
       return reply.code(401).send({ error: "UNAUTHORIZED", message: "delivery report rejected" });
     }
   });
+
+  if (options.adminKeys?.length) {
+    if (options.adminKeys.some((admin) => options.apiKeys.some((api) => api.keyHash === admin.keyHash)))
+      throw new Error("admin keys must differ from API keys");
+    registerAdmin(app, otp, options.adminKeys);
+  }
 
   if (options.metricsRegistry) {
     const registry = options.metricsRegistry;

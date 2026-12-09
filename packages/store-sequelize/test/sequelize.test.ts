@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Sequelize } from "sequelize";
-import { runStoreContract } from "@otpkitjs/store-tests";
-import { createOtpkitTables, dropOtpkitTables, sequelizeStore } from "@otpkitjs/store-sequelize";
+import { runLogStoreContract, runStoreContract } from "@otpkitjs/store-tests";
+import { createOtpkitLogTables, createOtpkitTables, dropOtpkitLogTables, dropOtpkitTables, sequelizeLogStore, sequelizeStore } from "@otpkitjs/store-sequelize";
 
 const url = process.env["OTPKIT_PG_URL"];
 
@@ -12,11 +12,16 @@ if (!url) {
   // Unique table names per run, so the suite never touches existing tables.
   const suffix = `${process.pid}_${Date.now()}`;
   const tables = { requestsTable: `otpkit_requests_t${suffix}`, countersTable: `otpkit_counters_t${suffix}` };
+  const logTables = { logTable: `otpkit_request_logs_t${suffix}`, revealTable: `otpkit_reveal_audits_t${suffix}` };
   const qi = sequelize.getQueryInterface();
 
-  beforeAll(() => createOtpkitTables(qi, tables));
+  beforeAll(async () => {
+    await createOtpkitTables(qi, tables);
+    await createOtpkitLogTables(qi, logTables);
+  });
   afterAll(async () => {
     await dropOtpkitTables(qi, tables);
+    await dropOtpkitLogTables(qi, logTables);
     await sequelize.close();
   });
 
@@ -25,6 +30,14 @@ if (!url) {
     teardown: async () => {
       await qi.bulkDelete(tables.requestsTable, {});
       await qi.bulkDelete(tables.countersTable, {});
+    },
+  });
+
+  runLogStoreContract("sequelizeLogStore (postgres)", {
+    create: () => sequelizeLogStore(sequelize, logTables),
+    teardown: async () => {
+      await qi.bulkDelete(logTables.logTable, {});
+      await qi.bulkDelete(logTables.revealTable, {});
     },
   });
 

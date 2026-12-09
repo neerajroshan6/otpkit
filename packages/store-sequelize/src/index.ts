@@ -189,3 +189,4 @@ export function sequelizeStore(sequelize: Sequelize, options: SequelizeStoreOpti
     },
   };
 }
+export { sequelizeLogStore, createOtpkitLogTables, dropOtpkitLogTables, type SequelizeLogStoreOptions } from "./log.js";

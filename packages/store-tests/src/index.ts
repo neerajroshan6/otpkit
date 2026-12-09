@@ -148,3 +148,4 @@ export function runStoreContract(name: string, options: StoreContractOptions): v
       }), 5_000);
   });
 }
+export { runLogStoreContract, type LogStoreContractOptions } from "./log.js";
