@@ -26,7 +26,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org
+          # No registry-url: its generated .npmrc carries a placeholder token that would win over OIDC.
           cache: npm
       # Trusted publishing (OIDC, no stored token) needs npm 11.5.1 or newer.
       - run: npm install -g npm@11.6.2
@@ -45,6 +45,4 @@ jobs:
           createGithubReleases: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Granular npm token; setup-node's .npmrc reads NODE_AUTH_TOKEN, changesets/action reads NPM_TOKEN.
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          # No NPM_TOKEN: npm trusted publishing authenticates this workflow through OIDC.
