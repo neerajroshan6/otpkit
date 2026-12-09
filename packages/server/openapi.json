@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "otpkit server",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "description": "One-time password service built on otpkit."
   },
   "components": {
@@ -88,6 +88,14 @@
                     "maxLength": 45,
                     "description": "End user's IP, for per-IP rate limits. Pass it from your backend; the server's own peer is your backend.",
                     "example": "203.0.113.7"
+                  },
+                  "reference": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 30,
+                    "pattern": "^[^\\r\\n]+$",
+                    "description": "Fills {{reference}} in the message, e.g. a transaction number. Sent in the SMS body, so never personal data.",
+                    "example": "TXN-4F2A"
                   }
                 }
               }
@@ -517,6 +525,14 @@
                     "maxLength": 45,
                     "description": "End user's IP, for per-IP rate limits. Pass it from your backend; the server's own peer is your backend.",
                     "example": "203.0.113.7"
+                  },
+                  "reference": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 30,
+                    "pattern": "^[^\\r\\n]+$",
+                    "description": "Fills {{reference}} in the message, e.g. a transaction number. Sent in the SMS body, so never personal data.",
+                    "example": "TXN-4F2A"
                   }
                 }
               }
