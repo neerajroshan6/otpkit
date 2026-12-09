@@ -52,7 +52,7 @@
     "provenance": true
   },
   "peerDependencies": {
-    "@otpkitjs/core": ">=0.1.0 <1.0.0"
+    "@otpkitjs/core": ">=0.2.0 <1.0.0"
   },
   "devDependencies": {
     "@otpkitjs/core": "0.1.1",
