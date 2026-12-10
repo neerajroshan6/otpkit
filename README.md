@@ -29,6 +29,19 @@ const result = await otp.verify({ requestId, code: "123456", purpose: "login" })
 if (!result.ok) console.log(result.reason); // "invalid" | "not_found" | "too_many_attempts" | "purpose_mismatch"
 ```
 
+## Why otpkit
+
+Most OTP code stores the code in plain text, compares it with `===`, and leaves rate limits for later. otpkit handles the parts that are easy to get wrong:
+
+- **Nothing readable at rest.** Codes and recipients are stored as HMAC-SHA256 only. The optional request log keeps a masked number (`******0001`) and, if you configure a key, an encrypted copy. A database dump reveals no codes and no plain phone numbers.
+- **Abuse limits built in.** Per-recipient and per-IP rate limits, attempt limits, resend cooldowns, single-use codes and constant-time comparison are on by default.
+- **Storage you already run.** Redis, Postgres, MySQL or MariaDB. Every store passes the same concurrency test suite.
+- **Any provider.** An SMS, email or WhatsApp provider is one `send` function, with fallback to a second provider.
+- **India ready.** DLT template IDs, the TRAI draft OTP SMS format with a strict check, and encrypted storage with an audited reveal for DPDP Act 2023 data minimisation. See [TRAI OTP SMS format](#india-trai-otp-sms-format-draft) and [Encrypting personal data](#encrypting-personal-data).
+- **Library or service.** Call it in-process, or run `@otpkitjs/server` with API keys, OpenAPI, Prometheus metrics and a request log dashboard.
+
+Releases are published from GitHub Actions with npm provenance, so each package version links to the commit and workflow that built it.
+
 ## Packages
 
 | Package | Purpose |
