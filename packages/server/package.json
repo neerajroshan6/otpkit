@@ -59,7 +59,7 @@
     "rest"
   ],
   "bin": {
-    "otpkit-server": "./dist/cli.js"
+    "otpkit-server": "dist/cli.js"
   },
   "dependencies": {
     "@otpkitjs/core": "^0.2.0",
