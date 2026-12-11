@@ -51,8 +51,8 @@
   "devDependencies": {
     "@otpkitjs/core": "0.2.1",
     "@otpkitjs/store-tests": "0.2.1",
-    "sequelize": "6.37.7",
-    "pg": "8.16.0",
+    "sequelize": "6.37.8",
+    "pg": "8.23.1",
     "pg-hstore": "2.3.4"
   },
   "keywords": [
