@@ -1,5 +1,13 @@
 # @otpkitjs/server
 
+## 0.2.1
+
+### Patch Changes
+
+- Updated dependencies [5f3cf65]
+  - @otpkitjs/core@0.2.1
+  - @otpkitjs/metrics-prometheus@0.2.1
+
 ## 0.2.0
 
 ### Minor Changes

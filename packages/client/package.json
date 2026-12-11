@@ -1,6 +1,6 @@
 {
   "name": "@otpkitjs/client",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Typed server-to-server client for @otpkitjs/server",
   "license": "MIT",
   "author": "Neeraj Roshan",
@@ -51,8 +51,8 @@
     "sdk"
   ],
   "devDependencies": {
-    "@otpkitjs/core": "0.2.0",
-    "@otpkitjs/server": "0.2.0",
-    "@otpkitjs/store-memory": "0.2.0"
+    "@otpkitjs/core": "0.2.1",
+    "@otpkitjs/server": "0.2.1",
+    "@otpkitjs/store-memory": "0.2.1"
   }
 }
