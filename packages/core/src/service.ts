@@ -3,6 +3,7 @@ import { OtpError } from "./errors.js";
 import { mergePolicy, render, templateFor } from "./policy.js";
 import { MAX_REFERENCE_LENGTH, checkTraiTemplate } from "./trai.js";
 import { createLogRecorder } from "./log-recorder.js";
+import { normalizePhone } from "./phone.js";
 import type { OtpLogPage, OtpLogQuery, RevealInput } from "./request-log.js";
 import type {
   Channel,
@@ -116,9 +117,10 @@ export function createOtpService(config: OtpKitConfig): OtpService {
     logger?.warn("otp template fails the TRAI OTP format", { tenantId, purpose, issues: all });
   }
 
-  function normalizeRecipient(recipient: string): string {
+  function normalizeRecipient(recipient: string, policy: OtpPolicy): string {
     const trimmed = recipient.trim();
-    return trimmed.includes("@") ? trimmed.toLowerCase() : trimmed;
+    if (trimmed.includes("@")) return trimmed.toLowerCase();
+    return policy.phone ? normalizePhone(trimmed, policy.phone) : trimmed;
   }
 
   async function enforceRateLimits(tenantId: string, purpose: string, recipientHash: string, ip: string | undefined, policy: OtpPolicy) {
@@ -234,7 +236,7 @@ export function createOtpService(config: OtpKitConfig): OtpService {
       providersFor(input.channel);
       enforceTrai(tenantId, input.purpose, policy, input.reference);
 
-      const to = normalizeRecipient(input.recipient);
+      const to = normalizeRecipient(input.recipient, policy);
       const recipientHash = hmac(secret, "rcpt", tenantId, to);
       try {
         await enforceRateLimits(tenantId, input.purpose, recipientHash, input.ip, policy);
@@ -279,13 +281,13 @@ export function createOtpService(config: OtpKitConfig): OtpService {
     async resend(input) {
       checkReference(input.reference);
       const tenantId = input.tenantId ?? DEFAULT_TENANT;
+      const policy = await policyFor(tenantId);
       const record = await store.get(tenantId, input.requestId);
-      const to = normalizeRecipient(input.recipient ?? "");
+      const to = normalizeRecipient(input.recipient ?? "", policy);
       // Same error for missing request and wrong recipient, so neither leaks.
       if (!record || record.expiresAt <= now() || !safeEqualHex(hmac(secret, "rcpt", tenantId, to), record.recipientHash))
         throw new OtpError("NOT_FOUND", "otp request not found");
 
-      const policy = await policyFor(tenantId);
       enforceTrai(tenantId, record.purpose, policy, input.reference);
       try {
         const readyAt = record.lastSentAt + policy.resendCooldownSec * 1000;
@@ -328,7 +330,18 @@ export function createOtpService(config: OtpKitConfig): OtpService {
       return reports;
     },
 
-    listRequests: (query = {}) => log.list(query),
+    async listRequests(query = {}) {
+      const recipient = query.recipient?.trim();
+      if (!recipient || recipient.includes("@")) return log.list(query);
+      const policy = await policyFor(query.tenantId ?? DEFAULT_TENANT);
+      if (!policy.phone) return log.list(query);
+      // A search term that is not a valid number is matched as typed.
+      let normalized = recipient;
+      try {
+        normalized = normalizePhone(recipient, policy.phone);
+      } catch {}
+      return log.list({ ...query, recipient: normalized });
+    },
     revealRecipient: (input) => log.reveal(input),
     purgeRequestLog: () => log.purge(),
   };
