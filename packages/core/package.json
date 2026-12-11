@@ -1,6 +1,6 @@
 {
   "name": "@otpkitjs/core",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Secure, configurable one-time password core with pluggable stores and providers",
   "license": "MIT",
   "author": "Neeraj Roshan",

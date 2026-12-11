@@ -1,6 +1,6 @@
 {
   "name": "@otpkitjs/store-tests",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Contract test suite that every otpkit store adapter must pass",
   "license": "MIT",
   "author": "Neeraj Roshan",
@@ -56,6 +56,6 @@
     "vitest": ">=2"
   },
   "devDependencies": {
-    "@otpkitjs/core": "0.2.0"
+    "@otpkitjs/core": "0.2.1"
   }
 }
