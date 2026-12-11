@@ -1,4 +1,5 @@
 import { OtpError } from "./errors.js";
+import { validatePhonePolicy } from "./phone.js";
 import type { OtpPolicy, Template, TemplateContext } from "./types.js";
 
 export const DEFAULT_POLICY: OtpPolicy = {
@@ -49,6 +50,7 @@ function validatePolicy(p: OtpPolicy): void {
     if (p.trai.kind !== "service" && p.trai.kind !== "transaction")
       throw new OtpError("INVALID_CONFIG", 'policy.trai.kind must be "service" or "transaction"');
   }
+  if (p.phone !== undefined) validatePhonePolicy(p.phone);
 }
 
 export function templateFor(templates: Record<string, Template>, purpose: string): Template {

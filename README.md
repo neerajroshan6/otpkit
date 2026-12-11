@@ -197,7 +197,7 @@ Errors are `OtpClientError` with `status`, `code` (`RATE_LIMITED`, `RESEND_COOLD
 - Comparison is constant time (`crypto.timingSafeEqual`).
 - A code works once. Concurrent verifies of the same code: exactly one succeeds.
 - `maxAttempts` wrong codes delete the request.
-- Rate limits per recipient + purpose and per IP stop SMS pumping.
+- Rate limits per recipient + purpose and per IP stop SMS pumping. Set `policy.phone` so that `9000000001`, `09000000001` and `+919000000001` count as one recipient.
 - Resend checks cooldown and `maxResends`, needs the original recipient, and invalidates the previous code. Concurrent resends send one SMS, and a resend never revives a request that was already verified.
 - Resend returns the same `NOT_FOUND` error for a missing request and a wrong recipient.
 
@@ -220,6 +220,7 @@ createOtpService({
     maxResends: 3,
     perRecipient: { max: 5, windowSec: 3600 },
     perIp: { max: 20, windowSec: 3600 },
+    phone: { countryCode: "91", nationalLength: 10 }, // off by default; see Phone numbers
     templates: {
       default: "Your verification code is {{code}}. It is valid for {{ttlMin}} minutes.",
       login: (ctx) => `${ctx.code} is your login code`,
@@ -238,6 +239,20 @@ Values above are the defaults. Every method takes an optional `tenantId` (defaul
 `send` and `resend` throw `OtpError` with a `code`: `INVALID_CONFIG` (including a template that fails `trai` strict mode), `INVALID_INPUT`, `CHANNEL_NOT_CONFIGURED`, `RATE_LIMITED`, `RESEND_COOLDOWN`, `RESEND_LIMIT`, `NOT_FOUND`, `PROVIDER_FAILED`. `RATE_LIMITED` and `RESEND_COOLDOWN` include `retryAfterSec`. `verify` never throws for a wrong code; it returns `{ ok: false, reason }`.
 
 Show end users one generic message for every verify failure, so responses do not reveal which requests exist.
+
+### Phone numbers
+
+Without `policy.phone`, otpkit uses a phone number as typed, apart from trimming spaces at the ends. `9000000001` and `+919000000001` then hash differently, so each format gets its own per-recipient rate limit. Set `phone` to normalize every phone recipient to E.164 before hashing, rate limiting, logging and sending:
+
+```ts
+policy: { phone: { countryCode: "91", nationalLength: 10 } }
+// "9000000001", "09000000001", "919000000001", "+91 90000-00001" and "00919000000001" all become "+919000000001"
+```
+
+- Numbers from other countries pass through in `+` or `00` form. Anything that is not a valid number is refused with `INVALID_INPUT` before anything is stored or sent.
+- Providers receive the E.164 form. Check that your SMS gateway accepts `+91...`, or strip the prefix in the provider.
+- Requests sent before you turn it on were hashed with the old form: resend for them returns `NOT_FOUND` until they expire, and request log entries from before match only the old form in searches.
+- `normalizePhone(value, { countryCode, nationalLength })` is exported for your own lookups.
 
 ### India: TRAI OTP SMS format (draft)
 

@@ -158,6 +158,15 @@ export interface OtpPolicy {
   purposeLabels?: Record<string, string>;
   /** Checks each template against the TRAI draft OTP SMS format; off when unset. */
   trai?: TraiPolicy;
+  /** Normalizes phone recipients to E.164 before hashing, rate limits and sending; off when unset. */
+  phone?: PhonePolicy;
+}
+
+export interface PhonePolicy {
+  /** Country calling code without "+", e.g. "91". Numbers without a code get this one. */
+  countryCode: string;
+  /** Digits in a national number for that country, e.g. 10 for India. */
+  nationalLength: number;
 }
 
 /**
